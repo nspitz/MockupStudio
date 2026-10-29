@@ -78,9 +78,22 @@ export function paperNoise(px, py) {
   return grain * 0.6 + fibre * 0.4;
 }
 
+// Polyester play surface: an even, direction-free grain, in print pixels (33 in at 300dpi). About ±0.5.
+// No regular weave: at listing size one output pixel spans several print pixels, and a weave would moiré.
+export function fabricNoise(px, py) {
+  return valueNoise(px * 0.5, py * 0.5) - 0.5;
+}
+
+// Texture per product, and the print size in pixels its noise is measured in.
+export const MATERIALS = {
+  paper: { w: 1500, h: 2100, noise: paperNoise },
+  fabric: { w: 9900, h: 9900, noise: fabricNoise },
+};
+
 /**
  * Renders `crop` of the scene at outW×outH and composites each design onto its card.
- * cards: [{ corners, rotation, keyHue, levels }], corners [TL, TR, BR, BL] in scene pixels.
+ * cards: [{ corners, rotation, keyHue, levels, material }], corners [TL, TR, BR, BL] in scene pixels (a mat's may lie
+ * outside the scene), material a MATERIALS key, paper by default.
  * A single card can also be passed flat (corners, rotation, keyHue, levels).
  * Returns { canvas, quads, areas } plus quad / maskArea for the first card.
  */
@@ -185,17 +198,18 @@ function drawCard(ctx, { card, quad, local, box, bw, bh, src, mask, alpha, reach
     const factor = Math.min(1.15, Math.max(0.55, Math.max(src[p], src[p + 1], src[p + 2]) / medV));
     return 1 + (factor - 1) * lighting;
   };
-  warpDesign(base, bw, bh, local, levels, alpha, light, texture);
+  warpDesign(base, bw, bh, local, levels, alpha, light, texture, card.material);
   ctx.putImageData(region, box.x0, box.y0);
 }
 
 // Warp: each card pixel looks up where it lands on the design (inverse homography, bilinear),
-// times light(i) and the paper texture, blended in by alpha. base is the region's RGBA, written in place.
-function warpDesign(base, bw, bh, local, levels, alpha, light, texture) {
+// times light(i) and the material's texture, blended in by alpha. base is the region's RGBA, written in place.
+function warpDesign(base, bw, bh, local, levels, alpha, light, texture, material = 'paper') {
   const level = pickLevel(levels, local);
   const lw = level.width, lh = level.height, L = dataOf(level);
   const H = homography(local, [[0, 0], [lw, 0], [lw, lh], [0, lh]]);
-  const paperX = 1500 / lw, paperY = 2100 / lh;
+  const { w: printW, h: printH, noise } = MATERIALS[material] || MATERIALS.paper;
+  const paperX = printW / lw, paperY = printH / lh;
   for (let y = 0, i = 0; y < bh; y++) {
     for (let x = 0; x < bw; x++, i++) {
       const a = alpha[i];
@@ -211,7 +225,7 @@ function warpDesign(base, bw, bh, local, levels, alpha, light, texture) {
       const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
 
       let m = light(i);
-      if (texture > 0) m *= 1 + texture * paperNoise(su * paperX, sv * paperY);
+      if (texture > 0) m *= 1 + texture * noise(su * paperX, sv * paperY);
 
       const p = i * 4;
       for (let c = 0; c < 3; c++) {

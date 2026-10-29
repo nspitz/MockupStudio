@@ -11,9 +11,17 @@ export function parsePack(text) {
   try { raw = JSON.parse(text); } catch { throw new Error("That isn't valid JSON. Paste the whole props pack, including the { } braces."); }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('A props pack is a JSON object with at least a "props" list.');
   const props = Array.isArray(raw.props) ? raw.props.map(str).filter(Boolean) : [];
-  if (!props.length) throw new Error('The pack has no "props" list.');
+  // product: 'card' (default) or 'mat'. A shared mat pack stands for the scenes every mat design reuses,
+  // whose prompts carry nothing design-specific, so it needs no props.
+  const product = raw.product === 'mat' ? 'mat' : 'card';
+  const shared = product === 'mat' && raw.shared === true;
+  if (!props.length && !shared) throw new Error('The pack has no "props" list.');
   return {
     name: str(raw.name) || 'Unnamed design',
+    product,
+    shared,
+    // Mat only: flowers matched to the design, for Main and Bag.
+    flowers: str(raw.flowers),
     surface: str(raw.surface),
     props,
     // Optional lighter set for Main only; empty means Main uses props.

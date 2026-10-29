@@ -2,15 +2,16 @@
 // (served over http, not file://); the page title ends up SELFTEST PASS or SELFTEST FAIL.
 
 import { homography, applyH, expandQuad, pointInConvex } from '../js/geometry.js';
-import { KEYS, detectRegion } from '../js/keying.js';
+import { KEYS, detectRegion, touchesFrame } from '../js/keying.js';
 import { findCorners } from '../js/corners.js';
 import { detectCards } from '../js/detect.js';
 import { designLevels, renderComposite, renderLayout, flattenCard } from '../js/compose.js';
 import { LAYOUTS, layoutSize, layoutCards } from '../js/layouts.js';
-import { cropFor, outputSize } from '../js/export.js';
+import { cropFor, cropRect, outputSize } from '../js/export.js';
 import { pixels } from '../js/files.js';
 import { NAMED, extractColours, chooseKey } from '../js/palette.js';
-import { buildPrompt, joinList } from '../js/prompt.js';
+import { buildPrompt, joinList, MAT_TYPES, buildMatPrompt } from '../js/prompt.js';
+import { drawOverlays, loadOverlayFont } from '../js/overlay.js';
 import { parsePack, packColours, packProps } from '../js/pack.js';
 import { importLibrary, listDesigns, getDesign } from '../js/library.js';
 
@@ -430,6 +431,102 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
   const off = { ...lay, cards: lay.cards.map((c) => (c.hero ? { ...c, cx: 60 } : c)) };
   try { renderLayout({ outW: w, outH: h, cards: layoutCards(off, w, h, designs), lighting: 0, texture: 0 }); } catch (e) { threw = e.message; }
   check('R4: a layout that would cut the hero throws', /R4/.test(threw), threw);
+}
+
+// 16. Mat prompts: magenta key always, the 33 in mat, shared shots carry nothing design-specific.
+{
+  const pack = { surface: 'a pale oak table', props: ['a clear acrylic mahjong rack', 'a glass of cocoa'], flowers: 'white anemones', colours: ['icy blue', 'silver'], backdrop: 'a winter wonderland party' };
+  const all = Object.keys(MAT_TYPES).map((type) => [type, buildMatPrompt({ type, ...pack })]);
+  check('mat prompts: magenta key, 33 in mat, no green key, no placeholders', all.every(([, p]) => p.includes('(#FF00FF)') && p.includes('33 x 33 inch')
+    && !p.includes('#00FF00') && !p.includes('{') && p.includes('No other magenta')), all.filter(([, p]) => p.includes('{') || !p.includes('#FF00FF')).map(([t]) => t).join(', '));
+  check('mat prompts: kitchen and corner are shared', Object.keys(MAT_TYPES).filter((t) => MAT_TYPES[t].shared).join(',') === 'mat-table,mat-corner');
+  const p = Object.fromEntries(all);
+  check('mat main: square, tiles top right, flowers top left', p['mat-main'].includes('square 1:1') && p['mat-main'].includes('top-right corner')
+    && p['mat-main'].includes('top-left corner of the frame, barely seen: a small scatter of about ten loose fallen petals of white anemones,') && p['mat-main'].includes('on a pale oak table')
+    && p['mat-main'].includes('No whole flowers, stems'), p['mat-main']);
+  check('mat hands: props around, nude nails, palette', p['mat-hands'].includes('a clear acrylic mahjong rack and a glass of cocoa') && p['mat-hands'].includes('nude nail')
+    && p['mat-hands'].includes('palette of icy blue and silver') && p['mat-hands'].includes('No prop lies on the mat'), p['mat-hands']);
+  check('mat held: plain wall, only a hint of the party, straight edges, fallback', p['mat-held'].includes('subtle hint of a winter wonderland party shows')
+    && p['mat-held'].includes('plain, softly lit warm off-white wall') && p['mat-held'].includes('dead straight')
+    && buildMatPrompt({ type: 'mat-held' }).includes('subtle hint of a party shows'), p['mat-held']);
+  check('mat bag: whole mat, storage bag, flowers', p['mat-bag'].includes('fully visible') && p['mat-bag'].includes('drawstring bag') && p['mat-bag'].includes('loose fallen petals of white anemones') && p['mat-bag'].includes('No whole flowers'), p['mat-bag']);
+  check('mat shared prompts ignore the pack', p['mat-table'] === buildMatPrompt({ type: 'mat-table' }) && p['mat-corner'] === buildMatPrompt({ type: 'mat-corner' }));
+
+  const mat = parsePack('{"name":"Ornaments","product":"mat","surface":"oak","props":["a rack"],"flowers":" white roses "}');
+  const shared = parsePack('{"name":"Shared","product":"mat","shared":true}');
+  const card = parsePack('{"props":["a ribbon"],"shared":true}');
+  check('pack: mat fields, shared mat needs no props, cards stay cards', mat.product === 'mat' && !mat.shared && mat.flowers === 'white roses'
+    && shared.shared && shared.props.length === 0 && card.product === 'card' && !card.shared, JSON.stringify([mat, shared, card]));
+}
+
+// 17. A mat that runs off the frame: refused unless its corners are set by hand, and with them the part
+// that shows is the design, unsqueezed. Crops may cut a mat, never a card.
+{
+  const S = 900;
+  const matQ = [[-300, 180], [620, 140], [700, 820], [-260, 860]];
+  const scene = makeScene(S, S, matQ, '#ff00ff', false);
+  const region = detectRegion(pixels(scene), KEYS.magenta.hue);
+  const inside = detectRegion(pixels(makeScene(S, S, truth.map(([x, y]) => [x, y * 0.7]), '#ff00ff', false)), KEYS.magenta.hue);
+  check('touchesFrame: a cut mat yes, a whole card no', touchesFrame(region.mask, S, S) && !touchesFrame(inside.mask, S, S));
+
+  const matDesign = makeDesign(600, 600);
+  const crop = cropRect(S, S, { x: 0, y: 0, w: 1, h: 1 }, matQ, true);
+  const size = outputSize(crop);
+  const r = renderComposite({ scene, crop, outW: size.w, outH: size.h, lighting: 0, texture: 0,
+    cards: [{ corners: matQ, keyHue: KEYS.magenta.hue, levels: designLevels(matDesign), material: 'fabric' }] });
+  const k = size.w / S;
+  const toOut = homography([[0, 0], [600, 0], [600, 600], [0, 600]], r.quads[0]);
+  const edge = expandQuad(r.quads[0], -3 * k);
+  const O = pixels(r.canvas).data, M = pixels(matDesign).data;
+  let sum = 0, n = 0;
+  for (let y = 0; y < 600; y += 2) {
+    for (let x = 0; x < 600; x += 2) {
+      const [ox, oy] = applyH(toOut, x + 0.5, y + 0.5);
+      if (ox < 3 || oy < 3 || ox >= size.w - 3 || oy >= size.h - 3 || !pointInConvex(edge, ox, oy)) continue;
+      const op = ((oy | 0) * size.w + (ox | 0)) * 4, mp = (y * 600 + x) * 4;
+      sum += Math.abs(O[op] - M[mp]) + Math.abs(O[op + 1] - M[mp + 1]) + Math.abs(O[op + 2] - M[mp + 2]);
+      n += 3;
+    }
+  }
+  check('off-frame mat: visible part matches the design under its true corners', n > 6000 && sum / n < 8, `mean abs diff ${(sum / n).toFixed(2)}/255 over ${n / 3} px`);
+  const fabric = renderComposite({ scene, crop, outW: size.w, outH: size.h, lighting: 0, texture: 0.06,
+    cards: [{ corners: matQ, keyHue: KEYS.magenta.hue, levels: designLevels(matDesign), material: 'fabric' }] });
+  const F = pixels(fabric.canvas).data;
+  let moved = 0;
+  for (let p = 0; p < F.length; p += 4) if (F[p] !== O[p]) moved++;
+  check('fabric texture renders', moved > 1000, `${moved} pixels changed`);
+
+  let cardCut = '', outside = '';
+  try { cropRect(S, S, { x: 0.3, y: 0, w: 0.7, h: 1 }, truth); } catch (e) { cardCut = e.message; }
+  try { cropRect(S, S, { x: 0.5, y: 0, w: 0.7, h: 1 }, matQ, true); } catch (e) { outside = e.message; }
+  const cut = cropRect(S, S, { x: 0.25, y: 0, w: 0.75, h: 1 }, matQ, true);
+  check('cropRect: cuts a mat, refuses to cut a card, refuses a crop outside the scene', /R4/.test(cardCut) && /outside/.test(outside) && cut.x === 225 && cut.w === 675, `${cardCut} | ${outside}`);
+}
+
+// 18. Overlays: caption text and arrows draw beside the product and are refused on it (R2).
+{
+  await loadOverlayFont();
+  const c = canvas(1000, 1000), x = c.getContext('2d');
+  x.fillStyle = '#e8e2d8';
+  x.fillRect(0, 0, 1000, 1000);
+  const quad = [[0, 0], [600, 0], [600, 600], [0, 600]];
+  const before = pixels(c).data.slice();
+  drawOverlays(c, [
+    { type: 'text', text: 'Includes a\nstorage bag!', at: [0.3, 0.8], size: 0.04 },
+    { type: 'arrow', from: [0.45, 0.85], to: [0.7, 0.9], bend: 0.2 },
+    { type: 'line', from: [0.8, 0.7], to: [0.8, 0.95] },
+  ], [quad]);
+  const after = pixels(c).data;
+  let changed = 0, onQuad = 0;
+  for (let p = 0, i = 0; p < after.length; p += 4, i++) {
+    if (after[p] === before[p]) continue;
+    changed++;
+    if (pointInConvex(quad, (i % 1000) + 0.5, ((i / 1000) | 0) + 0.5)) onQuad++;
+  }
+  check('overlays draw text, arrow and line beside the product only', changed > 2000 && onQuad === 0, `${changed} px drawn, ${onQuad} on the product`);
+  const refused = (el) => { try { drawOverlays(canvas(1000, 1000), [el], [quad]); return ''; } catch (e) { return e.message; } };
+  check('overlays on the product are refused (R2)', /R2/.test(refused({ type: 'text', text: 'on it', at: [0.3, 0.3], size: 0.04 }))
+    && /R2/.test(refused({ type: 'arrow', from: [0.8, 0.8], to: [0.5, 0.5] })) && refused({ type: 'text', text: 'beside', at: [0.8, 0.8], size: 0.04 }) === '');
 }
 
 const pass = results.every((r) => r.ok);

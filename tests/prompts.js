@@ -2,15 +2,24 @@
 // pack colours for the palette and the single-card key.
 // tests/local/batch/packs.json: [{ slug, pack }]. Writes [{ slug, name, key, pack, prompts: [{ type, text }] }].
 
-import { TYPES, buildPrompt } from '../js/prompt.js';
+// Mat packs (product "mat") get the mat shots instead: the shared pack only the shared ones, a design pack the rest.
+import { TYPES, MAT_TYPES, buildPrompt, buildMatPrompt } from '../js/prompt.js';
 import { parsePack, packColours, packProps } from '../js/pack.js';
 import { chooseKey } from '../js/palette.js';
 
 const BACKDROP = { stand: 'party', hand: 'wall' };
 
+function matPrompts(pack) {
+  return Object.keys(MAT_TYPES).filter((type) => !!MAT_TYPES[type].shared === pack.shared).map((type) => ({
+    type,
+    text: buildMatPrompt({ type, surface: pack.surface || undefined, props: pack.props, flowers: pack.flowers, colours: pack.colours, backdrop: pack.party }),
+  }));
+}
+
 const packs = await (await fetch('local/batch/packs.json', { cache: 'no-store' })).json();
 const results = packs.map(({ slug, pack: raw }) => {
   const pack = parsePack(JSON.stringify(raw));
+  if (pack.product === 'mat') return { slug, name: pack.name, key: 'magenta', pack: raw, prompts: matPrompts(pack) };
   const known = packColours(pack).filter((c) => c.rgb);
   const key = known.length ? chooseKey(known) : 'green';
   // Layout shots (Pile) are drawn by the app: no Gemini prompt.

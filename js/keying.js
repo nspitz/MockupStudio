@@ -131,6 +131,15 @@ export function detectRegion(img, keyHue) {
   return { mask, area: filled };
 }
 
+// Whether a mask runs into the image border: a product cut by the frame, whose hull edge along the
+// border is the frame and not the product's own edge, so its corners can't be read from it.
+export function touchesFrame(mask, w, h, minPixels = 5) {
+  let n = 0;
+  for (let x = 0; x < w; x++) n += mask[x] + mask[(h - 1) * w + x];
+  for (let y = 1; y < h - 1; y++) n += mask[y * w] + mask[y * w + w - 1];
+  return n >= minPixels;
+}
+
 export function medianValue(img, mask) {
   const hist = new Uint32Array(256);
   let n = 0;

@@ -22,6 +22,18 @@ export function cropFor(sceneW, sceneH, aspectKey, corners) {
   return { x, y, w, h };
 }
 
+// A fixed crop, as fractions of the scene ({ x, y, w, h }, 0..1), for framing a shot like its inspo.
+// allowCut: the product may run off the frame (a mat, R4's exception); otherwise it must stay whole.
+export function cropRect(sceneW, sceneH, frac, corners, allowCut = false) {
+  const crop = { x: frac.x * sceneW, y: frac.y * sceneH, w: frac.w * sceneW, h: frac.h * sceneH };
+  if (crop.w < 1 || crop.h < 1 || crop.x < 0 || crop.y < 0 || crop.x + crop.w > sceneW + 0.5 || crop.y + crop.h > sceneH + 0.5) {
+    throw new Error(`Crop ${JSON.stringify(frac)} is outside the scene.`);
+  }
+  const cut = corners.some(([x, y]) => x < crop.x - 0.5 || y < crop.y - 0.5 || x > crop.x + crop.w + 0.5 || y > crop.y + crop.h + 0.5);
+  if (cut && !allowCut) throw new FidelityError('R4: this crop would cut a card. Only a mat may run off the frame.');
+  return crop;
+}
+
 // Etsy wants 2000px+; long side 2000–2700.
 export function outputSize(crop, minLong = 2000, maxLong = 2700) {
   const long = Math.max(crop.w, crop.h);

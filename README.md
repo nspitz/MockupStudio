@@ -18,6 +18,8 @@ Live: https://nspitz.github.io/MockupStudio/
 
 Hand scenes (landscape 4:3) use two keys, green for the front and magenta for the back. Choose the back design too, and the app fills every card: green with the front, magenta with the back. One button per card switches which corners you're dragging. A card split in two by a card of its own colour lying across it reads as two cards.
 
+**Mahjong mats** (a 33 × 33 in fabric mat, one square design) have their own six shots in `MAT_TYPES` (`js/prompt.js`): Main, Table, Hands, Held, Bag and Corner, always in a magenta key because mahjong tiles carry green symbols. Table and Corner are shared, one scene for every design. A props pack with `"product": "mat"` gets the mat prompts (plus `flowers` for Main and Bag); `"shared": true` marks the pack for the shared scenes. Mats are composited in batch mode only (`tests/batch.js`): a fabric grain in place of paper, an export crop that may cut the mat (R4's mat exception), corners set by hand when the mat runs off the scene, and caption text and arrows from `js/overlay.js`, which are refused if they would touch the mat. The mat UI is not built yet.
+
 ## Design Fidelity Rules
 
 See `js/rules.js` (also under **Rules** in the app). In short: the design is never sent to a generator, never cropped, and only warped, lit and textured.
@@ -31,9 +33,10 @@ Plain HTML + ES modules, no build step.
 | `js/keying.js` | key-colour mask, largest region, small-hole fill |
 | `js/corners.js`, `js/geometry.js` | hull → 4 corners (hidden ones too), homographies |
 | `js/detect.js` | several cards in one scene: green fronts, magenta backs |
-| `js/compose.js` | warp, lighting, paper texture, despill, Compare flattening; layout rendering with shadows |
+| `js/compose.js` | warp, lighting, paper or fabric texture, despill, Compare flattening; layout rendering with shadows |
 | `js/layouts.js` | fixed card layouts (Pile): positions, angles, front/back, hero |
-| `js/export.js` | crops (R4), output size, JPG |
+| `js/export.js` | crops (R4, with fixed crops that may cut a mat), output size, JPG |
+| `js/overlay.js`, `fonts/` | caption text, arrows and lines beside the product (R2); Poppins, SIL OFL |
 | `js/handles.js` | draggable corners + magnifier |
 | `js/prompt.js`, `js/props.js` | shot types, prompt text, prop library |
 | `js/pack.js`, `js/promptPanel.js` | props pack parsing, the prompt section |

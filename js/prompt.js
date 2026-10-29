@@ -88,3 +88,75 @@ export function buildPrompt({ type, surface, props, colours, key, scatter = '', 
     : `The ENTIRE phone screen is one flat, solid, ${keyText(key)}, edge to edge, with no icons, text, reflections or glare on it.`;
   return `${scene} ${blank} Nothing lies on top of the ${target} or covers any part of it. ${noText} ${reference}`;
 }
+
+// Mahjong mat shots: a 33 x 33 in fabric mat, always in a magenta key (mahjong tiles carry green symbols).
+// Kept apart from TYPES so the card UI stays as it is. shared: one scene serves every design, so its prompt
+// carries nothing design-specific. Shots that should cut the mat at the frame ask for it whole, and the
+// export crop cuts it: corners read from a whole mat are exact, corners guessed off-frame are not.
+const MAT = 'one square 33 x 33 inch fabric mahjong mat: a thin, soft polyester play surface on a black anti-slip rubber base, with gently rounded corners and a thin black stitched binding around its edge';
+const MAT_FLAT = 'It lies perfectly flat, with no folds, waves or curled edges.';
+const TILES = 'classic ivory mahjong tiles with engraved symbols';
+// Main and Bag: a rose, hydrangea and eucalyptus bouquet read as dated, and even a few loose stems were too much.
+// Only loose petals, the lightest touch of the design's colour.
+const PETALS = 'single petals lying flat, loosely and unevenly spread, none on the mat. No whole flowers, stems, buds or leaves.';
+// Table: the first run gave small tiles in two neat rings and a tidy row. The inspo has real-size tiles in loose,
+// untidy heaps, as if pushed together by hand after a game.
+const MESSY_TILES = `The tiles are real, full-size ${TILES}: chunky, about 1.2 inches wide, with softly rounded edges, face up, with green, red and blue symbols. On the mat lie two loose, untidy heaps, about twelve tiles just left of the middle and about eight toward the right, as if pushed together by hand after a game: every tile at its own random angle, some touching, a few tilted up onto the edge of another, with uneven gaps and a few strays drifting away from each heap. Never a ring, a circle, a row, a grid or any neat pattern. More loose tiles lie scattered at random angles on the counter just beyond the mat's far right edge, and a few at the bottom-left corner of the frame, partly cut off.`;
+
+export const MAT_TYPES = {
+  'mat-main': {
+    label: 'Mat: Main',
+    template: `Overhead, straight-down flat-lay product photo, square 1:1. The subject is ${MAT}. It lies centred and square to the frame on {SURFACE}, filling about 85% of the frame's width and fully visible, with a narrow border of surface around it. ${MAT_FLAT} Two or three loose ${TILES} sit at the very top-right corner of the frame, mostly cut off by the frame edge. {FLOWERS} Both are small accents at the frame edges, barely seen, and neither touches the mat. Nothing else is in the picture. ${MOOD}`,
+    flowers: `At the very top-left corner of the frame, barely seen: a small scatter of about ten loose fallen petals of {LIST}, ${PETALS}`,
+  },
+  'mat-table': {
+    label: 'Mat: Kitchen counter',
+    shared: true,
+    template: `Product photo, square 1:1, taken from a low three-quarter angle across a bright white marble kitchen counter with soft grey veining, beside a window with soft daylight. The subject is ${MAT}. It lies on the counter in clear perspective, its far edge toward the back of the counter. The whole mat is in the frame with counter showing on every side of it. ${MAT_FLAT} ${MESSY_TILES} A calm, airy, real kitchen, the back of the counter slightly out of focus.`,
+  },
+  'mat-hands': {
+    label: 'Mat: Hands',
+    template: `Overhead, straight-down product photo, landscape 4:3, of ${MAT}. The mat lies on {SURFACE}, turned a few degrees off square and filling most of the frame. ${MAT_FLAT} All four corners of the mat stay inside the frame. Two women's hands with natural nude nail polish touch the mat: one reaches in from the top edge, placing a mahjong tile near the mat's top edge, and the other rests flat on the mat near its bottom-left corner. {PROPS} ${MOOD}`,
+    props: 'Around the mat, close to it and cropped by the frame edges, sit the props of a game night with friends, loose and uneven, never lined up: {LIST}. Every prop is a real object at its true real-world size beside a 33 inch mat. No prop lies on the mat.',
+  },
+  'mat-held': {
+    label: 'Mat: Held up',
+    backdrop: { label: 'Party', fallback: 'a party' },
+    // The first run put a full themed party set behind her, which competed with the mat: the theme is only hinted at.
+    // Its top edge sagged between her hands, and a curved mat can't take a flat warp: the edges are held dead straight.
+    template: `Product photo, portrait 4:5, of a smiling woman standing and holding ${MAT}. She holds it up in front of her by its two top corners, arms out, pulling it taut so it hangs facing the camera as a perfectly flat, rigid square: all four edges are dead straight, the top edge pulled straight between her hands with no dip or sag, and no folds, waves or wrinkles anywhere. It covers her from the chest down. Her head and shoulders show above it, looking down at the mat. The whole mat, including its bottom corners, is inside the frame. Only her fingertips overlap the mat's top corners. Behind her is a plain, softly lit warm off-white wall, softly out of focus, filling almost the whole background. Only a subtle hint of {BACKDROP} shows: a few small, heavily blurred bokeh lights and soft pale shapes near the edges of the frame, low in contrast, so the theme is only suggested, never obvious. Nothing behind her is sharp, busy, bright or large enough to compete with the mat. A calm, clean, simple studio-like photo.`,
+  },
+  'mat-bag': {
+    label: 'Mat: Storage bag',
+    template: `Overhead, straight-down flat-lay product photo, portrait 4:5, on {SURFACE}. The subject is ${MAT}. It lies flat across the upper left of the frame, fully visible, with surface showing on every side of it. ${MAT_FLAT} Its included storage bag lies diagonally in the lower right, beside the mat and not on it: a plain black nylon drawstring bag shaped like a long tube, about as long as the mat is wide, with a black cord drawstring at its top and a black carry strap down one side. The lower left of the frame stays as open, empty surface. {FLOWERS} ${MOOD}`,
+    flowers: `A small scatter of loose fallen petals of {LIST} lies at the very bottom-left corner of the frame, and a few more at the top-right edge, barely seen: ${PETALS} None lie on the bag either.`,
+  },
+  'mat-corner': {
+    label: 'Mat: Corner close-up',
+    shared: true,
+    template: `Close-up product photo, square 1:1, of one corner of ${MAT}. The mat lies on a plain warm grey table, seen from a low angle. The rounded corner points toward the bottom of the frame, just below the centre; the mat fills the upper part of the frame and runs off its top, left and right edges. The thin black stitched binding along the two edges and the thin black rubber base underneath are crisp and clearly visible. Everything is in sharp focus. The lower third of the frame is plain, empty grey table. Soft natural light from one side with a gentle realistic shadow under the mat's edge.`,
+  },
+};
+
+// flowers: one phrase for the flowers that match the design (Main, Bag); props: Hands' props;
+// backdrop: Held's party, '' for the fallback.
+export function buildMatPrompt({ type, surface = 'a plain surface', props = [], flowers = '', colours = [], backdrop = '' }) {
+  const t = MAT_TYPES[type];
+  const flowerText = t.flowers && flowers.trim() ? t.flowers.replace('{LIST}', flowers.trim()) : '';
+  let propsText = '';
+  if (t.props && props.length) {
+    propsText = t.props.replace('{LIST}', joinList(props));
+    if (colours.length) propsText += ` Props in a palette of ${joinList(colours)}.`;
+  }
+  const scene = t.template
+    .replace('{SURFACE}', surface)
+    .replace('{FLOWERS}', flowerText)
+    .replace('{PROPS}', propsText)
+    .replace('{BACKDROP}', backdrop.trim() || t.backdrop?.fallback || '')
+    .replace(/ {2,}/g, ' ');
+  const blank = `The ENTIRE printed top surface of the mat is one flat, solid, ${keyText('magenta')}, edge to edge up to its black binding, with no print, pattern or texture on it.`;
+  const others = 'No other magenta, hot pink or purple objects anywhere in the image.';
+  const noText = 'No words, signs, logos or watermarks anywhere in the image; the only markings are the symbols engraved on mahjong tiles.';
+  const reference = 'If a reference image is attached, copy only its composition and camera angle, not its mat or its print.';
+  return `${scene} ${blank} ${others} ${noText} ${reference}`;
+}

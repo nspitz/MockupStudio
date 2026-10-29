@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-29 — Mahjong mats
+
+- New product: a 33 × 33 in fabric mahjong mat with six shots in `MAT_TYPES` (Main, Table, Hands, Held, Bag, Corner), kept apart from the card `TYPES` so the card UI doesn't change. Always a magenta key, because mahjong tiles carry green symbols. Table and Corner are shared: their prompts carry nothing design-specific, so one scene serves every design. Shots that should cut the mat at the frame ask Gemini for the whole mat, and the export crop cuts it, because corners read from a whole mat are exact and corners guessed off-frame are not.
+- Props packs gain `product` ("mat"), `shared` (needs no props) and `flowers`. `tests/prompts.html` builds the mat prompts for a mat pack.
+- R4 gains a mat exception: a mat may run off the frame. The part that shows is never squeezed to fit, so batch mode now refuses any single-key region touching the frame (`touchesFrame`) unless its corners are set by hand. `cropRect` takes a fixed crop as scene fractions and refuses to cut a card.
+- `compose.js`: a fabric texture (`MATERIALS`, a direction-free grain measured at 33 in and 300 dpi, with no weave that could moiré) next to paper, chosen per card.
+- `js/overlay.js`: caption text, curved arrows and divider lines in output-frame fractions, in bundled Poppins (`fonts/`, SIL OFL). R2: an overlay that would touch the product throws. The wording is passed in by the caller, so no listing copy lives in this repo.
+- `tests/batch.js`: jobs take `material`, `corners`, `crop`, `allowCut` and `overlays`.
+- Mat prompt wording after review: tiles in messy, uneven heaps (never a ring, row or grid); Held on a plain warm wall with only a faint bokeh hint of the party, the mat pulled taut with straight edges; flowers as loose petals only, never whole flowers, stems or leaves.
+- Tests: 64 self-checks passing (new: mat prompt wording, shared prompts ignoring the pack, mat pack parsing, `touchesFrame`, an off-frame mat matching its design under hand-set corners (0.33/255), fabric texture, `cropRect`, and overlays drawn beside the product and refused on it).
+
 ## 2026-10-27 — Main gets its own props and an edge-of-frame prompt
 
 - Main's prompt now puts the props right at the frame edges, mostly cut off, in a clearly lopsided arrangement with open surface between props and card. The props must look real and worn (knit stitches, wood grain, creases, fraying), never glossy, smooth, kitsch or computer-generated. The card is described as upright with its long side vertical. "Only a little bare surface shows" and "stays clear of its edges" are dropped from Main. Why: Main came out staged (props kept a distance from the card, which lay sideways and small), then too full (heavy greenery filling the frame). Stand and Phone keep the existing wording.
