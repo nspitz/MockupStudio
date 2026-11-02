@@ -189,6 +189,16 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
   const scattered = buildPrompt({ ...base, type: 'main', scatter: 'small gold wooden stars' });
   check('scatter: sparse, around the card, never on it', scattered.includes('A sparse scatter of small gold wooden stars lies on the surface around the card, a few pieces only, never on it.'), scattered);
   check('pile has no Gemini prompt (the app lays it out)', buildPrompt({ ...base, type: 'pile' }) === '');
+  const partyMain = buildPrompt({ ...base, type: 'main', style: 'party', scatter: 'round paper confetti' });
+  check('party main: half-width card, placed big props, scatter amount left to the pack, bright mood, no cosy wording', partyMain.includes('about half of the frame')
+    && partyMain.includes('placed where it is described') && partyMain.includes('opposite corners on a diagonal')
+    && partyMain.includes('A scatter of round paper confetti lies loosely on the open surface') && partyMain.includes('never in piles') && partyMain.includes('high-key')
+    && !partyMain.includes('sparse') && !partyMain.includes('generous') && !partyMain.includes('a few pieces only') && !partyMain.includes('knit stitches') && !partyMain.includes('two thirds')
+    && !partyMain.includes('calm and neutral') && !partyMain.includes('{') && partyMain.includes('(#00FF00)'), partyMain);
+  const partyPhone = buildPrompt({ ...base, type: 'phone', style: 'party' });
+  check('party phone: party props around the phone, cosy ring wording gone', partyPhone.includes('passes under, behind or over the phone')
+    && partyPhone.includes('high-key') && !partyPhone.includes('sit close around') && !partyPhone.includes('{'), partyPhone);
+  check('no style keeps the cosy wording', !main.includes('high-key') && !stand.includes('high-key') && main.includes('calm and neutral') && !main.includes('{'), main);
   const hand = buildPrompt({ ...base, type: 'hand', backdrop: '' });
   check('hand prompt: landscape, fanned wide, front green, back magenta, wall fallback, no props', hand.includes('landscape 4:3')
     && hand.includes('fanned apart as wide as a natural one-handed hold allows') && hand.includes('all four of its corners are visible')
@@ -204,6 +214,9 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
   const m = parsePack('{"props":["a red velvet ribbon"],"mainProps":["a thin red ribbon",""]}');
   check('mainProps: Main only, others fall back to props', packProps(m, 'main')[0] === 'a thin red ribbon' && m.mainProps.length === 1
     && packProps(m, 'stand')[0] === 'a red velvet ribbon' && packProps(p, 'main')[0] === 'a red velvet ribbon', JSON.stringify(m));
+  const st = parsePack('{"props":["a"],"style":"party"}');
+  check('pack style: party kept, anything else is the default', st.style === 'party' && p.style === ''
+    && parsePack('{"props":["a"],"style":"PARTY!"}').style === '', JSON.stringify(st));
   const cs = packColours(p);
   check('pack colours: known name gets rgb, unknown does not', !!cs[0].rgb && cs[1].rgb === null, JSON.stringify(cs));
   const err = (t) => { try { parsePack(t); return ''; } catch (e) { return e.message; } };

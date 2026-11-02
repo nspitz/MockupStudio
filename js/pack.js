@@ -31,6 +31,8 @@ export function parsePack(text) {
     party: str(raw.party),
     wall: str(raw.wall),
     colours: Array.isArray(raw.colours) ? raw.colours.map(str).filter(Boolean) : [],
+    // 'party' for the bright, full birthday look (see prompt.js); '' keeps the cosy default.
+    style: raw.style === 'party' ? 'party' : '',
   };
 }
 

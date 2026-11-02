@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-02 — Party style
+
+- A props pack can set `"style": "party"` for the bright, full birthday listing look. Main, Stand and Phone then get bright high-key light instead of soft side light, large props cropped by the frame and placed where each phrase says (anchoring opposite corners on a diagonal), and a confetti sentence that sets no amount and keeps pieces apart. Main's card fills about half the frame instead of two thirds. Why: the default wording ("sparse… a few pieces only", "lived-in, fraying", "calm and neutral") overrode party packs and gave small, worn-looking props in a ring around the card. Packs without the field get exactly the old prompts. Card templates now take `{MOOD}`; `pack.js` parses `style`; 4 new self-tests.
+
 ## 2026-10-29 — Mahjong mats
 
 - New product: a 33 × 33 in fabric mahjong mat with six shots in `MAT_TYPES` (Main, Table, Hands, Held, Bag, Corner), kept apart from the card `TYPES` so the card UI doesn't change. Always a magenta key, because mahjong tiles carry green symbols. Table and Corner are shared: their prompts carry nothing design-specific, so one scene serves every design. Shots that should cut the mat at the frame ask Gemini for the whole mat, and the export crop cuts it, because corners read from a whole mat are exact and corners guessed off-frame are not.

@@ -28,7 +28,7 @@ const results = packs.map(({ slug, pack: raw }) => {
     text: buildPrompt({
       type, surface: pack.surface || 'a plain surface', props: type === 'hand' ? [] : packProps(pack, type),
       scatter: type === 'hand' ? '' : pack.scatter,
-      colours: pack.colours, key, backdrop: BACKDROP[type] ? pack[BACKDROP[type]] : '',
+      colours: pack.colours, key, backdrop: BACKDROP[type] ? pack[BACKDROP[type]] : '', style: pack.style,
     }),
   }));
   return { slug, name: pack.name, key, pack: raw, prompts };

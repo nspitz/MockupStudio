@@ -129,6 +129,7 @@ export function createPromptPanel({ onType = () => {} } = {}) {
     $('promptText').value = buildPrompt({
       type, surface, props, key, backdrop: s.backdrop,
       scatter: type === 'hand' ? '' : prefs.pack?.scatter || '',
+      style: prefs.pack?.style || '',
       colours: colours.filter((c) => c.on).map((c) => c.name),
     });
     const two = TYPES[type].keys === 2;
