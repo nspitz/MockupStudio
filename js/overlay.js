@@ -47,7 +47,12 @@ function arrowGeometry(el, W, H) {
 
 const bezier = (a, c, b, t) => [0, 1].map((k) => (1 - t) * (1 - t) * a[k] + 2 * (1 - t) * t * c[k] + t * t * b[k]);
 
+// An arrow's tip may reach this far onto the product (share of frame width), so a callout can point at
+// the printed surface itself. Everything else an overlay draws stays off it (R2).
+export const ARROW_TIP_REACH = 0.03;
+
 // Points that sample everything an element draws: a grid over a text box, points along a curve or line.
+// An arrow's points within ARROW_TIP_REACH of its tip are left out: that is the part allowed to touch.
 function samplePoints(ctx, el, W, H) {
   if (el.type === 'text') {
     const b = textBox(ctx, el, W, H), pts = [];
@@ -58,7 +63,9 @@ function samplePoints(ctx, el, W, H) {
   const a = g ? g.a : [el.from[0] * W, el.from[1] * H], b = g ? g.b : [el.to[0] * W, el.to[1] * H];
   const c = g ? g.c : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   const pts = Array.from({ length: 41 }, (_, i) => bezier(a, c, b, i / 40));
-  return g ? [...pts, ...g.barbs] : pts;
+  if (!g) return pts;
+  const reach = ARROW_TIP_REACH * W;
+  return [...pts, ...g.barbs].filter(([x, y]) => Math.hypot(x - b[0], y - b[1]) > reach);
 }
 
 /**

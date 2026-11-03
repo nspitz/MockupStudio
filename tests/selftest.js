@@ -546,6 +546,31 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
   const refused = (el) => { try { drawOverlays(canvas(1000, 1000), [el], [quad]); return ''; } catch (e) { return e.message; } };
   check('overlays on the product are refused (R2)', /R2/.test(refused({ type: 'text', text: 'on it', at: [0.3, 0.3], size: 0.04 }))
     && /R2/.test(refused({ type: 'arrow', from: [0.8, 0.8], to: [0.5, 0.5] })) && refused({ type: 'text', text: 'beside', at: [0.8, 0.8], size: 0.04 }) === '');
+  // The quad's edge is x = 600 px: a tip 2% onto it passes, a tip 6% onto it is refused.
+  const tipIn = refused({ type: 'arrow', from: [0.85, 0.3], to: [0.58, 0.3] }), tipDeep = refused({ type: 'arrow', from: [0.85, 0.3], to: [0.54, 0.3] });
+  check('an arrow tip may just reach onto the product, not further (R2)', tipIn === '' && /R2/.test(tipDeep), `${tipIn || 'ok'} | ${tipDeep || 'ok'}`);
+}
+
+// 19. Mat shadows: a dark, hue-shifted shadow touching the key becomes darkened design (fabric only);
+// red ink walled in by an ivory tile and a bright pink prop on the mat are left alone.
+{
+  const S = 400, sc = canvas(S, S), x = sc.getContext('2d');
+  x.fillStyle = '#e8e2d8'; x.fillRect(0, 0, S, S);
+  x.fillStyle = '#ff00ff'; x.fillRect(40, 40, 320, 320);
+  x.fillStyle = 'rgb(240,232,215)'; x.fillRect(150, 150, 80, 60); // tile
+  x.fillStyle = 'rgb(200,16,46)'; x.fillRect(170, 165, 40, 30); // red ink on it
+  x.fillStyle = 'rgb(150,60,100)'; x.fillRect(150, 210, 80, 20); // its shadow: 33 degrees off magenta, dark
+  x.fillStyle = 'rgb(255,150,200)'; x.fillRect(60, 60, 40, 40); // a bright pink prop
+  const dz = canvas(300, 300), dx = dz.getContext('2d');
+  dx.fillStyle = 'rgb(40,120,200)'; dx.fillRect(0, 0, 300, 300);
+  const run = (material) => pixels(renderComposite({ scene: sc, crop: { x: 0, y: 0, w: S, h: S }, outW: S, outH: S, lighting: 0.8, texture: 0,
+    cards: [{ corners: [[40, 40], [360, 40], [360, 360], [40, 360]], keyHue: KEYS.magenta.hue, levels: designLevels(dz), material }] }).canvas).data;
+  const at = (D, px, py) => Array.from(D.slice((py * S + px) * 4, (py * S + px) * 4 + 3));
+  const F = run('fabric'), P = run('paper');
+  const shadow = at(F, 190, 220), open = at(F, 300, 300), ink = at(F, 190, 180), pink = at(F, 80, 80), paperShadow = at(P, 190, 220);
+  check('mat shadow: hue-shifted shadow becomes darker design, ink and pink prop untouched, paper unchanged',
+    shadow[2] > shadow[0] && shadow[2] < open[2] - 30 && ink[0] > 150 && ink[2] < 100 && pink[0] > 230 && pink[1] > 120 && paperShadow[0] > paperShadow[2],
+    `shadow ${shadow} open ${open} ink ${ink} pink ${pink} paper ${paperShadow}`);
 }
 
 const pass = results.every((r) => r.ok);

@@ -139,6 +139,14 @@ function prepareCard(ctx, card, crop, k, outW, outH) {
     }
   }
   fillSmallHoles(mask, bw, bh, Math.max(4, area * 0.003));
+  const medV = medianValue(region, mask);
+  // The key's own colour as this scene shows it (mean of the keyed pixels), for unmixing edge pixels in drawCard.
+  const keyRef = [0, 0, 0];
+  let keyN = 0;
+  for (let i = 0, p = 0; i < mask.length; i++, p += 4) if (mask[i]) { keyRef[0] += src[p]; keyRef[1] += src[p + 1]; keyRef[2] += src[p + 2]; keyN++; }
+  for (let c = 0; c < 3; c++) keyRef[c] = keyN ? keyRef[c] / keyN : 0;
+  const shade = new Uint8Array(mask.length);
+  if (card.material === 'fabric') area += growShadow(mask, shade, src, bw, bh, grown, card.keyHue, medV);
 
   // 1px feather.
   const alpha = new Float32Array(mask.length);
@@ -152,10 +160,41 @@ function prepareCard(ctx, card, crop, k, outW, outH) {
       alpha[y * bw + x] = s / 9;
     }
   }
-  return { card, quad, local, box, bw, bh, src, mask, alpha, area, reach, medV: medianValue(region, mask) };
+  return { card, quad, local, box, bw, bh, src, mask, shade, alpha, area, reach, medV, keyRef };
 }
 
-function drawCard(ctx, { card, quad, local, box, bw, bh, src, mask, alpha, reach, medV }, lighting, texture) {
+// Shadows cast on a mat's key colour come out darker and hue-shifted (25-60 degrees off the key), so
+// the key test misses them and they'd stay as purple fringes. Grow the mask from the keyed area into
+// touching pixels that still lean towards the key and are darker than the mat: those are shadow on the
+// mat, and drawCard darkens the design there by their brightness. Red ink on a tile is walled off by
+// the ivory tile, and bright pink props aren't darker than the mat, so neither is reached.
+export const SHADOW_GROW = { hueTol: 60, minS: 0.15, maxV: 0.9, minV: 0.05 };
+
+function growShadow(mask, shade, src, bw, bh, grown, keyHue, medV, t = SHADOW_GROW) {
+  const ok = (i) => {
+    const p = i * 4, r = src[p], g = src[p + 1], b = src[p + 2];
+    const max = Math.max(r, g, b);
+    if (max < t.minV * 255 || max >= t.maxV * medV || (max - Math.min(r, g, b)) / max < t.minS) return false;
+    if (hueDistance(hue(r, g, b), keyHue) > t.hueTol) return false;
+    const x = i % bw, y = (i / bw) | 0;
+    return pointInConvex(grown, x + 0.5, y + 0.5);
+  };
+  const stack = [];
+  for (let i = 0; i < mask.length; i++) if (mask[i]) stack.push(i);
+  let added = 0;
+  while (stack.length) {
+    const i = stack.pop(), x = i % bw;
+    for (const j of [x > 0 ? i - 1 : -1, x < bw - 1 ? i + 1 : -1, i - bw, i + bw]) {
+      if (j < 0 || j >= mask.length || mask[j] || !ok(j)) continue;
+      mask[j] = shade[j] = 1;
+      added++;
+      stack.push(j);
+    }
+  }
+  return added;
+}
+
+function drawCard(ctx, { card, quad, local, box, bw, bh, src, mask, shade, alpha, reach, medV, keyRef }, lighting, texture) {
   const { keyHue, levels } = card;
   const region = ctx.getImageData(box.x0, box.y0, bw, bh);
   const base = region.data;
@@ -166,6 +205,11 @@ function drawCard(ctx, { card, quad, local, box, bw, bh, src, mask, alpha, reach
   // blank's dull side edge keeps the table's warm colour instead of turning into a grey line.
   const green = hueDistance(keyHue, 120) < 30, magenta = hueDistance(keyHue, 300) < 30;
   const near = dilate(mask, bw, bh, reach);
+  // On a magenta mat, an edge pixel that is part skin (or tile) and part key is unmixed instead: how much
+  // key it holds is read from how far its red/blue stand above its green, against the key's own, and
+  // warpDesign swaps exactly that share of key for design. Plain suppression turned skin+magenta khaki.
+  const unmix = magenta && card.material === 'fabric' ? new Float32Array(mask.length) : null;
+  const keySpan = Math.max(1, (keyRef[0] + keyRef[2]) / 2 - keyRef[1]);
   for (let i = 0, p = 0; i < mask.length; i++, p += 4) {
     if (!near[i] || alpha[i] >= 1) continue;
     const sr = src[p], sg = src[p + 1], sb = src[p + 2];
@@ -174,6 +218,10 @@ function drawCard(ctx, { card, quad, local, box, bw, bh, src, mask, alpha, reach
     const r = base[p], g = base[p + 1], b = base[p + 2];
     if (green) {
       base[p + 1] = Math.min(g, (r + b) / 2);
+      continue;
+    }
+    if (unmix) {
+      unmix[i] = Math.min(1, Math.max(0, ((sr + sb) / 2 - sg) / keySpan));
       continue;
     }
     if (magenta) {
@@ -192,19 +240,27 @@ function drawCard(ctx, { card, quad, local, box, bw, bh, src, mask, alpha, reach
     base[p + 2] = b + (gray - b) * t;
   }
 
+  // A mat's grown shadow (growShadow) can be much darker than a card's lighting falloff, so fabric may darken further.
+  // A grown shadow pixel is read on the key's own channels (a shadow on magenta keeps a high red, so its
+  // brightest channel overstates it), and a shadow only ever darkens: an edge pixel mixing in a lighter
+  // object (skin, a tile) must not brighten the design into a halo.
+  const floor = card.material === 'fabric' ? 0.25 : 0.55;
+  const keyV = green ? (p) => src[p + 1] : magenta ? (p) => (src[p] + src[p + 2]) / 2 : (p) => Math.max(src[p], src[p + 1], src[p + 2]);
   const light = (i) => {
     if (!mask[i]) return 1;
     const p = i * 4;
-    const factor = Math.min(1.15, Math.max(0.55, Math.max(src[p], src[p + 1], src[p + 2]) / medV));
+    if (shade[i]) return 1 + (Math.min(1, Math.max(floor, keyV(p) / medV)) - 1) * lighting;
+    const factor = Math.min(1.15, Math.max(floor, Math.max(src[p], src[p + 1], src[p + 2]) / medV));
     return 1 + (factor - 1) * lighting;
   };
-  warpDesign(base, bw, bh, local, levels, alpha, light, texture, card.material);
+  warpDesign(base, bw, bh, local, levels, alpha, light, texture, card.material, unmix, keyRef);
   ctx.putImageData(region, box.x0, box.y0);
 }
 
 // Warp: each card pixel looks up where it lands on the design (inverse homography, bilinear),
 // times light(i) and the material's texture, blended in by alpha. base is the region's RGBA, written in place.
-function warpDesign(base, bw, bh, local, levels, alpha, light, texture, material = 'paper') {
+// unmix (optional): per pixel, the share of key colour (keyRef) in the scene pixel, replaced by design.
+function warpDesign(base, bw, bh, local, levels, alpha, light, texture, material = 'paper', unmix = null, keyRef = null) {
   const level = pickLevel(levels, local);
   const lw = level.width, lh = level.height, L = dataOf(level);
   const H = homography(local, [[0, 0], [lw, 0], [lw, lh], [0, lh]]);
@@ -213,7 +269,8 @@ function warpDesign(base, bw, bh, local, levels, alpha, light, texture, material
   for (let y = 0, i = 0; y < bh; y++) {
     for (let x = 0; x < bw; x++, i++) {
       const a = alpha[i];
-      if (a <= 0) continue;
+      const s = unmix && a < 1 ? unmix[i] : 0;
+      if (a <= 0 && s <= 0) continue;
       const px = x + 0.5, py = y + 0.5;
       const w = H[6] * px + H[7] * py + H[8];
       const u = (H[0] * px + H[1] * py + H[2]) / w;
@@ -230,7 +287,8 @@ function warpDesign(base, bw, bh, local, levels, alpha, light, texture, material
       const p = i * 4;
       for (let c = 0; c < 3; c++) {
         const d = (L[i00 + c] * w00 + L[i10 + c] * w10 + L[i01 + c] * w01 + L[i11 + c] * w11) * m;
-        base[p + c] = base[p + c] * (1 - a) + d * a;
+        const scene = s > 0 ? Math.min(255, Math.max(0, base[p + c] + s * (d - keyRef[c]))) : base[p + c];
+        base[p + c] = scene * (1 - a) + d * a;
       }
     }
   }
