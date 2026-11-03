@@ -464,7 +464,13 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
     && buildMatPrompt({ type: 'mat-held' }).includes('subtle hint of a party shows'), p['mat-held']);
   check('mat bag: whole mat, storage bag, flowers', p['mat-bag'].includes('fully visible') && p['mat-bag'].includes('drawstring bag') && p['mat-bag'].includes('loose fallen petals of white anemones') && p['mat-bag'].includes('No whole flowers'), p['mat-bag']);
   check('mat shared prompts ignore the pack', p['mat-table'] === buildMatPrompt({ type: 'mat-table' }) && p['mat-corner'] === buildMatPrompt({ type: 'mat-corner' }));
+  check('mat card: optional, not shared, right corner on marble, nothing on the mat', MAT_TYPES['mat-card'].optional && !MAT_TYPES['mat-card'].shared
+    && Object.keys(MAT_TYPES).filter((t) => MAT_TYPES[t].optional).join(',') === 'mat-card'
+    && p['mat-card'].includes('near right corner') && p['mat-card'].includes('Only that ONE corner') && p['mat-card'].includes('white marble') && p['mat-card'].includes('Nothing lies on the mat'), p['mat-card']);
 
+  const rules = parsePack('{"name":"Rules","product":"mat","props":["a rack"],"extraShots":[" card ",""]}');
+  check('pack: mat extraShots trimmed, empty by default', rules.extraShots.join(',') === 'card'
+    && parsePack('{"product":"mat","props":["a rack"]}').extraShots.length === 0, JSON.stringify(rules.extraShots));
   const mat = parsePack('{"name":"Ornaments","product":"mat","surface":"oak","props":["a rack"],"flowers":" white roses "}');
   const shared = parsePack('{"name":"Shared","product":"mat","shared":true}');
   const card = parsePack('{"props":["a ribbon"],"shared":true}');

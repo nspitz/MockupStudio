@@ -10,7 +10,8 @@ import { chooseKey } from '../js/palette.js';
 const BACKDROP = { stand: 'party', hand: 'wall' };
 
 function matPrompts(pack) {
-  return Object.keys(MAT_TYPES).filter((type) => !!MAT_TYPES[type].shared === pack.shared).map((type) => ({
+  return Object.keys(MAT_TYPES).filter((type) => !!MAT_TYPES[type].shared === pack.shared)
+    .filter((type) => !MAT_TYPES[type].optional || pack.extraShots.includes(type.replace(/^mat-/, ''))).map((type) => ({
     type,
     text: buildMatPrompt({ type, surface: pack.surface || undefined, props: pack.props, flowers: pack.flowers, colours: pack.colours, backdrop: pack.party }),
   }));

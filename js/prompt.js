@@ -156,6 +156,13 @@ export const MAT_TYPES = {
     shared: true,
     template: `Close-up product photo, square 1:1, of one corner of ${MAT}. The mat lies on a plain warm grey table, seen from a low angle. The rounded corner points toward the bottom of the frame, just below the centre; the mat fills the upper part of the frame and runs off its top, left and right edges. The thin black stitched binding along the two edges and the thin black rubber base underneath are crisp and clearly visible. Everything is in sharp focus. The lower third of the frame is plain, empty grey table. Soft natural light from one side with a gentle realistic shadow under the mat's edge.`,
   },
+  // Optional: only packs listing it in extraShots get it, for designs with a printed rules card near the corner.
+  // Mirrors a low corner close-up from the brief, flipped to the mat's right side.
+  'mat-card': {
+    label: 'Mat: Card close-up',
+    optional: true,
+    template: `Close-up product photo, square 1:1, of one corner of ${MAT}. It lies on a bright white marble table with soft grey veining, seen from a low three-quarter angle, the camera very close to the mat's near right corner, about a foot away. Only that ONE corner of the mat is visible: the rounded corner sits near the bottom-right of the frame; from it the mat's near edge runs diagonally up and off the LEFT side of the frame, and its right edge runs off the right side of the frame. The mat fills the upper part of the frame and runs off its top, left and right edges, so only about a 14 inch patch of the mat around that corner is in view; none of its other three corners appear anywhere in the frame. The lower-left of the frame is plain, empty marble. ${MAT_FLAT} The thin black stitched binding and the thin black rubber base underneath are crisp. The whole mat surface in view is in sharp focus; only the very top of the frame goes gently soft. Soft daylight from the left with a gentle realistic shadow under the mat's edge. Nothing lies on the mat.`,
+  },
 };
 
 // flowers: one phrase for the flowers that match the design (Main, Bag); props: Hands' props;

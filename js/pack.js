@@ -22,6 +22,8 @@ export function parsePack(text) {
     shared,
     // Mat only: flowers matched to the design, for Main and Bag.
     flowers: str(raw.flowers),
+    // Mat only: optional shots this design also gets, by name without "mat-" (e.g. "card").
+    extraShots: Array.isArray(raw.extraShots) ? raw.extraShots.map(str).filter(Boolean) : [],
     surface: str(raw.surface),
     props,
     // Optional lighter set for Main only; empty means Main uses props.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-03 — Mat card close-up
+
+- New mat type `mat-card`: a low close-up of one corner of the mat on white marble, framed so only that corner and about a 14 in patch show. It is for designs with a printed card near the corner. It is `optional`: a mat pack gets it only when it lists `"extraShots": ["card"]` (new `pack.js` field), and `tests/prompts.html` skips it otherwise. Why: a listing whose printed rules card needs its own close-up; the first, looser wording made Gemini frame a whole side of the mat. 2 new self-tests.
+
 ## 2026-11-02 — Party style
 
 - A props pack can set `"style": "party"` for the bright, full birthday listing look. Main, Stand and Phone then get bright high-key light instead of soft side light, large props cropped by the frame and placed where each phrase says (anchoring opposite corners on a diagonal), and a confetti sentence that sets no amount and keeps pieces apart. Main's card fills about half the frame instead of two thirds. Why: the default wording ("sparse… a few pieces only", "lived-in, fraying", "calm and neutral") overrode party packs and gave small, worn-looking props in a ring around the card. Packs without the field get exactly the old prompts. Card templates now take `{MOOD}`; `pack.js` parses `style`; 4 new self-tests.
