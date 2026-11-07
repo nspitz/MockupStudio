@@ -116,7 +116,7 @@ export function buildPrompt({ type, surface, props, colours, key, scatter = '', 
 const MAT = 'one square 33 x 33 inch fabric mahjong mat: a thin, soft polyester play surface on a black anti-slip rubber base, with gently rounded corners and a thin black stitched binding around its edge';
 const MAT_FLAT = 'It lies perfectly flat, with no folds, waves or curled edges.';
 const TILES = 'classic ivory mahjong tiles with engraved symbols';
-// Main and Bag: a rose, hydrangea and eucalyptus bouquet read as dated, and even a few loose stems were too much.
+// Main (Bag had them too, until 2026-11-04): a rose, hydrangea and eucalyptus bouquet read as dated, and even a few loose stems were too much.
 // Only loose petals, the lightest touch of the design's colour.
 const PETALS = 'single petals lying flat, loosely and unevenly spread, none on the mat. No whole flowers, stems, buds or leaves.';
 // Table: the first run gave small tiles in two neat rings and a tidy row. The inspo has real-size tiles in loose,
@@ -148,8 +148,8 @@ export const MAT_TYPES = {
   },
   'mat-bag': {
     label: 'Mat: Storage bag',
-    template: `Overhead, straight-down flat-lay product photo, portrait 4:5, on {SURFACE}. The subject is ${MAT}. It lies flat across the upper left of the frame, fully visible, with surface showing on every side of it. ${MAT_FLAT} Its included storage bag lies diagonally in the lower right, beside the mat and not on it: a plain black nylon drawstring bag shaped like a long tube, about as long as the mat is wide, with a black cord drawstring at its top and a black carry strap down one side. The lower left of the frame stays as open, empty surface. {FLOWERS} ${MOOD}`,
-    flowers: `A small scatter of loose fallen petals of {LIST} lies at the very bottom-left corner of the frame, and a few more at the top-right edge, barely seen: ${PETALS} None lie on the bag either.`,
+    template: `Overhead, straight-down flat-lay product photo, portrait 4:5, on {SURFACE}. The subject is ${MAT}. It lies flat across the upper left of the frame, fully visible, with surface showing on every side of it. ${MAT_FLAT} Its included storage bag lies diagonally in the lower right, beside the mat and not on it: a plain black nylon drawstring bag shaped like a long tube, about as long as the mat is wide, with a black cord drawstring at its top and a black carry strap down one side. The lower left of the frame stays as open, empty surface. Nothing else is in the picture: no petals, flowers or leaves anywhere. ${MOOD}`,
+    // No flowers on Bag (2026-11-04): Netanel had the petals removed from every bag shot, so the pack's flowers are ignored here.
   },
   'mat-corner': {
     label: 'Mat: Corner close-up',
@@ -165,7 +165,7 @@ export const MAT_TYPES = {
   },
 };
 
-// flowers: one phrase for the flowers that match the design (Main, Bag); props: Hands' props;
+// flowers: one phrase for the flowers that match the design (Main only); props: Hands' props;
 // backdrop: Held's party, '' for the fallback.
 export function buildMatPrompt({ type, surface = 'a plain surface', props = [], flowers = '', colours = [], backdrop = '' }) {
   const t = MAT_TYPES[type];

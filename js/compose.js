@@ -160,7 +160,7 @@ function prepareCard(ctx, card, crop, k, outW, outH) {
       alpha[y * bw + x] = s / 9;
     }
   }
-  return { card, quad, local, box, bw, bh, src, mask, shade, alpha, area, reach, medV, keyRef };
+  return { card, quad, local, box, bw, bh, src, mask, shade, alpha, area, reach, medV, keyRef, k };
 }
 
 // Shadows cast on a mat's key colour come out darker and hue-shifted (25-60 degrees off the key), so
@@ -194,10 +194,29 @@ function growShadow(mask, shade, src, bw, bh, grown, keyHue, medV, t = SHADOW_GR
   return added;
 }
 
-function drawCard(ctx, { card, quad, local, box, bw, bh, src, mask, shade, alpha, reach, medV, keyRef }, lighting, texture) {
+function drawCard(ctx, { card, quad, local, box, bw, bh, src, mask, shade, alpha, reach, medV, keyRef, k }, lighting, texture) {
   const { keyHue, levels } = card;
   const region = ctx.getImageData(box.x0, box.y0, bw, bh);
   const base = region.data;
+  const keyTinted = (p) => {
+    const sr = src[p], sg = src[p + 1], sb = src[p + 2], smax = Math.max(sr, sg, sb);
+    return smax > 0 && (smax - Math.min(sr, sg, sb)) / smax >= 0.12 && hueDistance(hue(sr, sg, sb), keyHue) <= 70;
+  };
+
+  // Card edge (paper only): Gemini fades the key into the table over 2-3 pixels and draws the card's side
+  // darker there. Those pixels aren't keyed, so they used to be despilled to a grey rim around the design
+  // (worst on light designs in an upscaled scene). Within 4 scene pixels of the card's outline (the outline
+  // sits on the soft outer edge, the dark side runs ~3px in from it), a pixel that still holds key colour
+  // takes the design at the outline's own anti-aliased coverage, and every edge pixel borrows its lighting
+  // from just inside the band, so the dark side doesn't dim the design either. A thumb or another card holds
+  // no key colour, so it stays on top.
+  const inward = card.material === 'fabric' ? null : edgeBand(local, bw, bh, Math.max(3, 4 * k));
+  if (inward) {
+    for (let i = 0; i < mask.length; i++) {
+      if (inward.from[i] < 0 || alpha[i] >= inward.cov[i] || !keyTinted(i * 4)) continue;
+      alpha[i] = inward.cov[i];
+    }
+  }
 
   // Despill: within 3 scene pixels of the card, take the key-coloured tint out of the scene's edge pixels.
   // The hue test reads the untouched scene, so a design another card already drew here is left alone.
@@ -247,6 +266,7 @@ function drawCard(ctx, { card, quad, local, box, bw, bh, src, mask, shade, alpha
   const floor = card.material === 'fabric' ? 0.25 : 0.55;
   const keyV = green ? (p) => src[p + 1] : magenta ? (p) => (src[p] + src[p + 2]) / 2 : (p) => Math.max(src[p], src[p + 1], src[p + 2]);
   const light = (i) => {
+    if (inward && inward.from[i] >= 0 && mask[inward.from[i]] && !shade[inward.from[i]]) i = inward.from[i];
     if (!mask[i]) return 1;
     const p = i * 4;
     if (shade[i]) return 1 + (Math.min(1, Math.max(floor, keyV(p) / medV)) - 1) * lighting;
@@ -292,6 +312,34 @@ function warpDesign(base, bw, bh, local, levels, alpha, light, texture, material
       }
     }
   }
+}
+
+// The strip inside the quad's outline, band pixels wide. For each pixel in it: cov, how much of the pixel the
+// quad covers (anti-aliased), and from, the index of a pixel just past the band, reached by stepping in along
+// the inward normal of every edge it is within the band of (so a corner pixel steps clear of both edges);
+// -1 outside the strip, or when that point falls outside the box.
+function edgeBand(local, bw, bh, band) {
+  const cw = Math.sign((local[1][0] - local[0][0]) * (local[2][1] - local[0][1]) - (local[1][1] - local[0][1]) * (local[2][0] - local[0][0])) || 1;
+  const edges = local.map((p, j) => {
+    const q = local[(j + 1) % 4], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    return [p[0], p[1], (cw * (q[0] - p[0])) / len, (cw * (q[1] - p[1])) / len];
+  });
+  const cov = new Float32Array(bw * bh), from = new Int32Array(bw * bh).fill(-1);
+  for (let y = 0, i = 0; y < bh; y++) {
+    for (let x = 0; x < bw; x++, i++) {
+      let d = Infinity, mx = 0, my = 0;
+      for (const [ex, ey, dx, dy] of edges) {
+        const e = dx * (y + 0.5 - ey) - dy * (x + 0.5 - ex);
+        d = Math.min(d, e);
+        if (e < band + 1) { mx -= dy * (band + 1 - e); my += dx * (band + 1 - e); }
+      }
+      cov[i] = Math.min(1, Math.max(0, d + 0.5));
+      if (d <= -0.5 || d >= band) continue;
+      const sx = Math.round(x + mx), sy = Math.round(y + my);
+      if (sx >= 0 && sy >= 0 && sx < bw && sy < bh) from[i] = sy * bw + sx;
+    }
+  }
+  return { cov, from };
 }
 
 // How much of each pixel the quad covers: distance inside its nearest edge, clamped to 0..1 (an anti-aliased edge).

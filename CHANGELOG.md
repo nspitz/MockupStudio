@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-07 — No grey rim at card edges
+
+- Cards (not mats) no longer get a grey rim around the design. Gemini fades the key into the table over 2–3 pixels and draws a darker card side there. Those pixels were despilled to grey, and the dark side dimmed the design's lighting; in an upscaled scene (the 1090 px Hand scenes go to 2000 px) that made a ~5 px grey outline on light designs. Now, within 4 scene pixels of the detected outline, a pixel that still holds key colour takes the design at the outline's anti-aliased coverage, and edge pixels borrow their lighting from just past that strip, stepping clear of both edges at a corner (`edgeBand` in `compose.js`). Thumbs and other cards hold no key colour, so they stay on top. Why: Netanel saw the rim on the White Elephant and Craftsmas Hand shots. New self-test 20 (green and magenta, detected corners, a 3 px dark side, a thumb over the edge): about 1,600–2,200 grey edge pixels before, 0 after. SELFTEST PASS (74).
+
+## 2026-11-04 — Mat Bag without petals
+
+- The `mat-bag` prompt no longer asks for petals: it says "no petals, flowers or leaves anywhere" and ignores the pack's `flowers`. Main keeps its corner petals. Why: Netanel had the petals removed from every bag shot, so new mats shouldn't get them back. The Bag self-test now asserts that no petals appear even when the pack lists flowers. SELFTEST PASS.
+
 ## 2026-11-03 — Mat card close-up
 
 - New mat type `mat-card`: a low close-up of one corner of the mat on white marble, framed so only that corner and about a 14 in patch show. It is for designs with a printed card near the corner. It is `optional`: a mat pack gets it only when it lists `"extraShots": ["card"]` (new `pack.js` field), and `tests/prompts.html` skips it otherwise. Why: a listing whose printed rules card needs its own close-up; the first, looser wording made Gemini frame a whole side of the mat. 2 new self-tests.

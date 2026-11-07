@@ -462,7 +462,7 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
   check('mat held: plain wall, only a hint of the party, straight edges, fallback', p['mat-held'].includes('subtle hint of a winter wonderland party shows')
     && p['mat-held'].includes('plain, softly lit warm off-white wall') && p['mat-held'].includes('dead straight')
     && buildMatPrompt({ type: 'mat-held' }).includes('subtle hint of a party shows'), p['mat-held']);
-  check('mat bag: whole mat, storage bag, flowers', p['mat-bag'].includes('fully visible') && p['mat-bag'].includes('drawstring bag') && p['mat-bag'].includes('loose fallen petals of white anemones') && p['mat-bag'].includes('No whole flowers'), p['mat-bag']);
+  check('mat bag: whole mat, storage bag, no flowers even when the pack has them', p['mat-bag'].includes('fully visible') && p['mat-bag'].includes('drawstring bag') && !p['mat-bag'].includes('petals of') && !p['mat-bag'].includes('white anemones') && p['mat-bag'].includes('no petals, flowers or leaves'), p['mat-bag']);
   check('mat shared prompts ignore the pack', p['mat-table'] === buildMatPrompt({ type: 'mat-table' }) && p['mat-corner'] === buildMatPrompt({ type: 'mat-corner' }));
   check('mat card: optional, not shared, right corner on marble, nothing on the mat', MAT_TYPES['mat-card'].optional && !MAT_TYPES['mat-card'].shared
     && Object.keys(MAT_TYPES).filter((t) => MAT_TYPES[t].optional).join(',') === 'mat-card'
@@ -571,6 +571,45 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
   check('mat shadow: hue-shifted shadow becomes darker design, ink and pink prop untouched, paper unchanged',
     shadow[2] > shadow[0] && shadow[2] < open[2] - 30 && ink[0] > 150 && ink[2] < 100 && pink[0] > 230 && pink[1] > 120 && paperShadow[0] > paperShadow[2],
     `shadow ${shadow} open ${open} ink ${ink} pink ${pink} paper ${paperShadow}`);
+}
+
+// 20. Card edge rim: a small scene (upscaled 1.83x, like a Gemini Hand scene) whose key fades into the table
+// over a blurred, darker card side. A light design must reach the card's outline with no grey rim, and a
+// thumb over the edge stays skin.
+for (const [name, hex, side] of [['green', '#00ff00', '#14c80f'], ['magenta', '#ff00ff', '#d21ac8']]) {
+  const S = 300, k = 550 / S;
+  const quad = [[70, 50], [235, 62], [226, 255], [60, 243]];
+  const raw = canvas(S, S), x = raw.getContext('2d');
+  x.fillStyle = 'rgb(222,200,179)'; x.fillRect(0, 0, S, S);
+  const fillQuad = (q, c) => { x.fillStyle = c; x.beginPath(); q.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath(); x.fill(); };
+  fillQuad(quad, side);
+  fillQuad(expandQuad(quad, -3), hex); // a 3px darker side, as measured on a real Gemini Hand scene
+  const thumb = [148, 250];
+  x.fillStyle = '#d9a383'; x.beginPath(); x.ellipse(thumb[0], thumb[1], 18, 26, 0, 0, 7); x.fill();
+  const sc = canvas(S, S), sx = sc.getContext('2d');
+  sx.filter = 'blur(0.8px)'; sx.drawImage(raw, 0, 0);
+  const dz = canvas(400, 560); const dx = dz.getContext('2d');
+  dx.fillStyle = 'rgb(236,235,231)'; dx.fillRect(0, 0, 400, 560);
+  // Corners as the app detects them: traced from the pure-key pixels, so they sit inside the blurred side edge.
+  const found = findCorners(detectRegion(pixels(sc), KEYS[name].hue).mask, S, S);
+  const r = renderComposite({ scene: sc, crop: { x: 0, y: 0, w: S, h: S }, outW: 550, outH: 550, lighting: 0.8, texture: 0,
+    cards: [{ corners: found, keyHue: KEYS[name].hue, levels: designLevels(dz) }] });
+  const D = pixels(r.canvas).data, Q = quad.map(([a, b]) => [a * k, b * k]);
+  const outer = expandQuad(Q, -1), inner = expandQuad(Q, -6);
+  let low = 255, at = null, dark = 0;
+  for (let y = 0; y < 550; y++) {
+    for (let xx = 0; xx < 550; xx++) {
+      if (!pointInConvex(outer, xx + 0.5, y + 0.5) || pointInConvex(inner, xx + 0.5, y + 0.5)) continue;
+      if (Math.hypot(xx - thumb[0] * k, y - thumb[1] * k) < 34 * k) continue;
+      const p = (y * 550 + xx) * 4, lum = 0.299 * D[p] + 0.587 * D[p + 1] + 0.114 * D[p + 2];
+      if (lum < 220) dark++;
+      if (lum < low) { low = lum; at = [xx, y, D[p], D[p + 1], D[p + 2]]; }
+    }
+  }
+  const tp = (Math.round(thumb[1] * k) * 550 + Math.round(thumb[0] * k)) * 4, skin = [D[tp], D[tp + 1], D[tp + 2]];
+  // Before the fix ~1,600-2,200 edge pixels here were grey.
+  check(`${name}: no grey rim at the card edge, thumb stays skin`, dark <= 5 && Math.abs(skin[0] - 217) < 15 && Math.abs(skin[2] - 131) < 15,
+    `darkest edge pixel ${low.toFixed(0)} at ${at} (design 235), ${dark} below 220, thumb ${skin}`);
 }
 
 const pass = results.every((r) => r.ok);
