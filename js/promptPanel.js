@@ -130,6 +130,7 @@ export function createPromptPanel({ onType = () => {} } = {}) {
       type, surface, props, key, backdrop: s.backdrop,
       scatter: type === 'hand' ? '' : prefs.pack?.scatter || '',
       style: prefs.pack?.style || '',
+      mainLayout: prefs.pack?.mainLayout || '',
       colours: colours.filter((c) => c.on).map((c) => c.name),
     });
     const two = TYPES[type].keys === 2;

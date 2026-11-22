@@ -198,6 +198,24 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
   const partyPhone = buildPrompt({ ...base, type: 'phone', style: 'party' });
   check('party phone: party props around the phone, cosy ring wording gone', partyPhone.includes('passes under, behind or over the phone')
     && partyPhone.includes('high-key') && !partyPhone.includes('sit close around') && !partyPhone.includes('{'), partyPhone);
+  const frameMain = buildPrompt({ ...base, type: 'main', style: 'frame', scatter: 'round paper confetti' });
+  check('frame main: two-thirds card, border on all four sides, warm mood, no scatter, no party or cosy wording', frameMain.includes('two thirds')
+    && frameMain.includes('on all four sides') && frameMain.includes('no empty corner') && frameMain.includes('golden glow')
+    && !frameMain.includes('confetti') && !frameMain.includes('opposite corners') && !frameMain.includes('high-key')
+    && !frameMain.includes('lopsided') && !frameMain.includes('calm and neutral') && !frameMain.includes('{'), frameMain);
+  const framePhone = buildPrompt({ ...base, type: 'phone', style: 'frame' });
+  check('frame phone: border around the phone', framePhone.includes('around the phone on all four sides')
+    && framePhone.includes('passes under, behind or over the phone') && !framePhone.includes('{'), framePhone);
+  const frameHand = buildPrompt({ ...base, type: 'hand', style: 'frame', backdrop: '' });
+  check('frame hand: still prop-free', !frameHand.includes('silk ribbon') && !frameHand.includes('all four sides'), frameHand);
+  const pairMain = buildPrompt({ ...base, type: 'main', style: 'frame', mainLayout: 'pair', scatter: 'round paper confetti' });
+  check('pair main: square, two keyed cards overlapping, props one corner and one side, calm mood, no scatter or frame wording',
+    pairMain.includes('square 1:1') && pairMain.includes('two blank 5x7') && pairMain.includes('front card is one flat, solid pure chroma-key green')
+    && pairMain.includes('back card is one flat, solid pure chroma-key magenta') && pairMain.includes('top right corner and down the right edge')
+    && pairMain.includes('no props at all') && pairMain.includes('calm and neutral') && !pairMain.includes('all four sides')
+    && !pairMain.includes('confetti') && !pairMain.includes('{'), pairMain);
+  const pairStand = buildPrompt({ ...base, type: 'stand', style: 'frame', mainLayout: 'pair' });
+  check('pair leaves other shots alone', pairStand.includes('on all four sides') && !pairStand.includes('two blank'), pairStand);
   check('no style keeps the cosy wording', !main.includes('high-key') && !stand.includes('high-key') && main.includes('calm and neutral') && !main.includes('{'), main);
   const hand = buildPrompt({ ...base, type: 'hand', backdrop: '' });
   check('hand prompt: landscape, fanned wide, front green, back magenta, wall fallback, no props', hand.includes('landscape 4:3')
@@ -215,7 +233,10 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
   check('mainProps: Main only, others fall back to props', packProps(m, 'main')[0] === 'a thin red ribbon' && m.mainProps.length === 1
     && packProps(m, 'stand')[0] === 'a red velvet ribbon' && packProps(p, 'main')[0] === 'a red velvet ribbon', JSON.stringify(m));
   const st = parsePack('{"props":["a"],"style":"party"}');
-  check('pack style: party kept, anything else is the default', st.style === 'party' && p.style === ''
+  check('pack style: party and frame kept, anything else is the default', st.style === 'party' && p.style === ''
+    && parsePack('{"props":["a"],"style":"frame"}').style === 'frame'
+    && parsePack('{"props":["a"],"mainLayout":"pair"}').mainLayout === 'pair' && p.mainLayout === ''
+    && parsePack('{"props":["a"],"mainSurface":" a knit sweater "}').mainSurface === 'a knit sweater' && p.mainSurface === ''
     && parsePack('{"props":["a"],"style":"PARTY!"}').style === '', JSON.stringify(st));
   const cs = packColours(p);
   check('pack colours: known name gets rgb, unknown does not', !!cs[0].rgb && cs[1].rgb === null, JSON.stringify(cs));

@@ -33,8 +33,13 @@ export function parsePack(text) {
     party: str(raw.party),
     wall: str(raw.wall),
     colours: Array.isArray(raw.colours) ? raw.colours.map(str).filter(Boolean) : [],
-    // 'party' for the bright, full birthday look (see prompt.js); '' keeps the cosy default.
-    style: raw.style === 'party' ? 'party' : '',
+    // 'party' for the bright, full birthday look, 'frame' for props bordering the card on all four sides
+    // (see prompt.js); '' keeps the cosy default.
+    style: ['party', 'frame'].includes(raw.style) ? raw.style : '',
+    // 'pair': Main shows two overlapping cards, front (green key) and back (magenta key); see MAIN_PAIR in prompt.js.
+    mainLayout: raw.mainLayout === 'pair' ? 'pair' : '',
+    // Main's own surface, like mainProps; '' means Main uses surface too.
+    mainSurface: str(raw.mainSurface),
   };
 }
 

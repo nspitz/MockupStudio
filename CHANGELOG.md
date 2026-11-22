@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-22 — Main as a pair
+
+- New pack field `"mainLayout": "pair"` (`pack.js`, `MAIN_PAIR` in `prompt.js`): Main becomes a square shot of two overlapping, slightly turned cards, the front in the green key and the back in the magenta key (composited like Hand), on a surface that fills the frame, with a few props only in the top right corner and down the right edge and the calm default mood, whatever the pack's style. New field `mainSurface` gives Main its own surface, like `mainProps`. Other shots are unchanged. Why: Netanel wanted Main laid out like his Friendsgiving listing photo, which shows both colourways at once; the frame style's props on every side read as even and staged. 2 new self-tests plus pack-parse checks. SELFTEST PASS.
+
+## 2026-11-22 — Frame style
+
+- New pack style `"style": "frame"` (`pack.js`, `prompt.js`): props form a full, overlapping border on all four sides of the card or phone, cropped by the frame and close to it without touching, with warm, golden light (`FRAME_MOOD`) and no scatter. Main keeps the default two-thirds-width card. Hand is unchanged (no props). Opt-in per pack; `party` and the cosy default are untouched. Why: on a Friendsmas invite the party diagonal (two empty corners) read as staged, and Netanel's inspo is a lush styled flat-lay bordered on every side. 4 new self-tests (frame main, phone, hand, pack parse). SELFTEST PASS.
+
 ## 2026-11-07 — No grey rim at card edges
 
 - Cards (not mats) no longer get a grey rim around the design. Gemini fades the key into the table over 2–3 pixels and draws a darker card side there. Those pixels were despilled to grey, and the dark side dimmed the design's lighting; in an upscaled scene (the 1090 px Hand scenes go to 2000 px) that made a ~5 px grey outline on light designs. Now, within 4 scene pixels of the detected outline, a pixel that still holds key colour takes the design at the outline's anti-aliased coverage, and edge pixels borrow their lighting from just past that strip, stepping clear of both edges at a corner (`edgeBand` in `compose.js`). Thumbs and other cards hold no key colour, so they stay on top. Why: Netanel saw the rim on the White Elephant and Craftsmas Hand shots. New self-test 20 (green and magenta, detected corners, a 3 px dark side, a thumb over the edge): about 1,600–2,200 grey edge pixels before, 0 after. SELFTEST PASS (74).
