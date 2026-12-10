@@ -386,11 +386,12 @@ export function renderLayout({ outW, outH, cards, lighting, texture, background 
       // The shape is drawn off-canvas and only its shadow is shifted back, so no hard edge shows.
       const far = outW + outH + 1000;
       ctx.save();
-      // Strong enough to separate a card from a same-coloured one below it (front over back).
-      ctx.shadowColor = `rgba(0, 0, 0, ${0.7 * lighting})`;
-      ctx.shadowBlur = 12 * unit;
-      ctx.shadowOffsetX = far + 2.5 * unit;
-      ctx.shadowOffsetY = 4 * unit;
+      // Light and wide, so it reads as paper lifted off paper rather than an outline (0.7 / 12 drew a hard
+      // dark edge round every card); still enough to separate a card from a same-coloured one below it.
+      ctx.shadowColor = `rgba(0, 0, 0, ${0.35 * lighting})`;
+      ctx.shadowBlur = 28 * unit;
+      ctx.shadowOffsetX = far + 4 * unit;
+      ctx.shadowOffsetY = 7 * unit;
       ctx.beginPath();
       q.forEach(([x, y], j) => (j ? ctx.lineTo(x - far, y) : ctx.moveTo(x - far, y)));
       ctx.closePath();
