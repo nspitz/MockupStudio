@@ -68,20 +68,25 @@ function singleCard(scene, corners = null) {
   return { role: 'front', key, corners: toScene(quad), coverage };
 }
 
-// Median colour of the design's outer 2% border: the padding colour for a phone screen.
+// The most common colour of the design's outer 2% border: the padding colour for a phone screen. Colours
+// are binned 16 levels a channel and the biggest bin's average is used, so it is a colour the border really
+// has. A per-channel median invented one on a patchwork border (Vision Board, 2026-12-13: salmon bars).
 function edgeColour(design) {
   const { width: w, height: h } = design;
   const d = pixels(design).data, b = Math.max(2, Math.round(Math.min(w, h) * 0.02));
-  const ch = [[], [], []];
+  const bins = new Map();
   for (let y = 0; y < h; y += 2) {
     for (let x = 0; x < w; x += 2) {
       if (x >= b && x < w - b && y >= b && y < h - b) continue;
-      const p = (y * w + x) * 4;
-      for (let c = 0; c < 3; c++) ch[c].push(d[p + c]);
+      const p = (y * w + x) * 4, key = ((d[p] >> 4) << 8) | ((d[p + 1] >> 4) << 4) | (d[p + 2] >> 4);
+      const bin = bins.get(key) || [0, 0, 0, 0];
+      bin[0]++; bin[1] += d[p]; bin[2] += d[p + 1]; bin[3] += d[p + 2];
+      bins.set(key, bin);
     }
   }
-  const med = (a) => a.sort((m, n) => m - n)[a.length >> 1];
-  return `rgb(${med(ch[0])},${med(ch[1])},${med(ch[2])})`;
+  let top = [0, 0, 0, 0];
+  for (const bin of bins.values()) if (bin[0] > top[0]) top = bin;
+  return `rgb(${Math.round(top[1] / top[0])},${Math.round(top[2] / top[0])},${Math.round(top[3] / top[0])})`;
 }
 
 // The design scaled to fit whole inside a canvas of the screen's shape (never cropped or stretched).

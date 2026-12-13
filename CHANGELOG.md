@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-13 — Close-up Pile, party Stand, clean phone corners
+
+- The Pile is now a close-up: 7 overlapping fronts in perspective, with the hero tilted on top, landscape 4:3. A layout can set `view` (the hero's four photo corners), and every card is projected through that one homography. It can also set `edge`, a thin paper side drawn outside each card's outline. The old 12-card layout stays available as `pileClassic`, so earlier listings re-render the same. Why: Netanel wanted the spread to look like a course-page close-up of a card stack, not a top-down scatter.
+- Party packs get their own Stand. It is shot at eye level with a shallow depth of field: the card stands in a brass place-card holder, and the party table runs back out of focus behind it. There are no people, no balloons and no hanging decorations. It has two foreground props cut off by the frame, plus a light scatter. New pack fields: `standProps` and `standBackdrop` (default `party`). Why: the old template read as a staged set with balloons.
+- Phone corners: the edge band now needs a clear key colour (spread ≥ 24, hue within 60°). Without it, dark bezel pixels with a faint green cast took the design as pink specks where the quad's sharp corners reach past a rounded screen. A batch phone screen is now padded with the design border's most common colour, not a per-channel median, which invented a salmon colour on a patchwork border.
+- New self-tests: the close-up and classic Pile (card count, edges, R4), the party Stand prompt and its fallback, the pack fields, and test 21 for phone corners (828 specks before, 0 after). SELFTEST PASS.
+
 ## 2026-11-22 — Main as a pair
 
 - New pack field `"mainLayout": "pair"` (`pack.js`, `MAIN_PAIR` in `prompt.js`): Main becomes a square shot of two overlapping, slightly turned cards, the front in the green key and the back in the magenta key (composited like Hand), on a surface that fills the frame, with a few props only in the top right corner and down the right edge and the calm default mood, whatever the pack's style. New field `mainSurface` gives Main its own surface, like `mainProps`. Other shots are unchanged. Why: Netanel wanted Main laid out like his Friendsgiving listing photo, which shows both colourways at once; the frame style's props on every side read as even and staged. 2 new self-tests plus pack-parse checks. SELFTEST PASS.

@@ -1,13 +1,13 @@
-// Same pack → prompt path as promptPanel.js usePack(): pack surface, scatter (not on Hand), party for Stand, wall for Hand,
+// Same pack → prompt path as promptPanel.js usePack(): pack surface, scatter (not on Hand), standBackdrop or party for Stand, wall for Hand,
 // pack colours for the palette and the single-card key.
 // tests/local/batch/packs.json: [{ slug, pack }]. Writes [{ slug, name, key, pack, prompts: [{ type, text }] }].
 
 // Mat packs (product "mat") get the mat shots instead: the shared pack only the shared ones, a design pack the rest.
 import { TYPES, MAT_TYPES, buildPrompt, buildMatPrompt } from '../js/prompt.js';
-import { parsePack, packColours, packProps } from '../js/pack.js';
+import { parsePack, packColours, packProps, standBackdrop } from '../js/pack.js';
 import { chooseKey } from '../js/palette.js';
 
-const BACKDROP = { stand: 'party', hand: 'wall' };
+const BACKDROP = { stand: standBackdrop, hand: (pack) => pack.wall };
 
 function matPrompts(pack) {
   return Object.keys(MAT_TYPES).filter((type) => !!MAT_TYPES[type].shared === pack.shared)
@@ -29,7 +29,7 @@ const results = packs.map(({ slug, pack: raw }) => {
     text: buildPrompt({
       type, surface: (type === 'main' && pack.mainSurface) || pack.surface || 'a plain surface', props: type === 'hand' ? [] : packProps(pack, type),
       scatter: type === 'hand' ? '' : pack.scatter,
-      colours: pack.colours, key, backdrop: BACKDROP[type] ? pack[BACKDROP[type]] : '', style: pack.style, mainLayout: pack.mainLayout,
+      colours: pack.colours, key, backdrop: BACKDROP[type] ? BACKDROP[type](pack) : '', style: pack.style, mainLayout: pack.mainLayout,
     }),
   }));
   return { slug, name: pack.name, key, pack: raw, prompts };

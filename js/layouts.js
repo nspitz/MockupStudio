@@ -1,10 +1,33 @@
+import { homography, applyH } from './geometry.js';
+
 // Fixed card layouts drawn by the app itself, with no Gemini scene.
 // Measured off the inspiration photo at its own size (ref), centred in the output frame (frame: its aspect). Cards are `width` wide (times an
 // optional size) and as tall as their design's aspect makes them. Listed bottom to top.
 // cx, cy: card centre; angle: degrees, clockwise. The hero is drawn last and must stay whole (R4).
 
 export const LAYOUTS = {
+  // Close-up pile (since 2026-12-13): fronts only, big cards that run off every edge, the hero tilted on top.
+  // Measured off tests/local/closeup-inspo.jpg (699 x 489). The photo was taken at an angle (the hero's bottom
+  // edge is about 25% wider than its top), so `view` holds the hero's corners [TL, TR, BR, BL] in the photo:
+  // the whole flat layout is put through the one perspective that maps the flat hero onto them.
   pile: {
+    frame: [4, 3],
+    ref: [699, 489],
+    width: 320,
+    view: [[163, 30], [467, -3], [600, 427], [223, 485]],
+    edge: 1.2, // cardstock thickness showing below each card, in 1/1000 of the frame diagonal
+    cards: [
+      { role: 'front', cx: 60, cy: 100, angle: -15 }, // top left
+      { role: 'front', cx: 60, cy: 470, angle: -6 }, // bottom left
+      { role: 'front', cx: 300, cy: -60, angle: -12 }, // top middle, above the hero
+      { role: 'front', cx: 400, cy: 620, angle: -10 }, // bottom middle, under the hero
+      { role: 'front', cx: 620, cy: 80, angle: -12 }, // top right
+      { role: 'front', cx: 670, cy: 400, angle: -16 }, // bottom right
+      { role: 'front', cx: 341, cy: 230, angle: -8, hero: true },
+    ],
+  },
+  // The first Pile (2026-10-27 to 2026-12-13), kept so earlier listings can be re-rendered as they were.
+  pileClassic: {
     frame: [4, 3],
     ref: [951, 713],
     width: 356,
@@ -35,19 +58,27 @@ export function layoutSize(layout, long = 2000) {
 export function layoutCards(layout, outW, outH, designs) {
   const aspect = (r) => designs[r].design.height / designs[r].design.width;
   return layoutQuads(layout, outW, outH, { front: aspect('front'), back: aspect('back') })
-    .map((c) => ({ corners: c.corners, levels: designs[c.role].levels, role: c.role, hero: !!c.hero }));
+    .map((c) => ({ corners: c.corners, levels: designs[c.role].levels, role: c.role, hero: !!c.hero, edge: layout.edge || 0 }));
 }
 
 // Corners [TL, TR, BR, BL] of every card in an outW x outH frame. aspect: { front, back } as height / width.
 export function layoutQuads(layout, outW, outH, aspect) {
   const s = Math.min(outW / layout.ref[0], outH / layout.ref[1]);
   const ox = (outW - layout.ref[0] * s) / 2, oy = (outH - layout.ref[1] * s) / 2;
-  return layout.cards.map((c) => {
-    const w = layout.width * (c.size || 1) * s, h = w * aspect[c.role];
+  // Every card flat, in the photo's own units.
+  const flat = layout.cards.map((c) => {
+    const w = layout.width * (c.size || 1), h = w * aspect[c.role];
     const a = (c.angle * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
-    const x = ox + c.cx * s, y = oy + c.cy * s;
-    const corners = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]
-      .map(([u, v]) => [x + u * cos - v * sin, y + u * sin + v * cos]);
-    return { ...c, corners };
+    return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]
+      .map(([u, v]) => [c.cx + u * cos - v * sin, c.cy + u * sin + v * cos]);
   });
+  let project = (p) => p;
+  if (layout.view) {
+    const H = homography(flat[layout.cards.findIndex((c) => c.hero)], layout.view);
+    project = ([x, y]) => applyH(H, x, y);
+  }
+  return layout.cards.map((c, i) => ({
+    ...c,
+    corners: flat[i].map(project).map(([x, y]) => [ox + x * s, oy + y * s]),
+  }));
 }

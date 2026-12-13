@@ -43,6 +43,11 @@ export const TYPES = {
     keys: 1,
     backdrop: { label: 'Party', fallback: 'party' },
     template: `Product photo, portrait 3:4, of one blank 5x7 inch invitation card standing upright in a clear acrylic stand on {SURFACE}, the card fully visible and facing the camera, with a {BACKDROP} softly blurred in the background. {PROPS} {MOOD}`,
+    // Party (2026-12-13, Vision Board, Netanel: "perfect"): eye level, the card sharp at the front of the party
+    // table and the party itself running back out of focus. The acrylic stand with the decorations behind it in
+    // one sharp row read as a staged set, and the flat-lay props wording laid the table out like a Main.
+    partyTemplate: `Product photo, portrait 3:4, taken at eye level with the card, with a shallow depth of field. One blank 5x7 inch invitation card stands upright in a slim brass place-card holder near the front edge of a table covered in {SURFACE}. The card is centred, square to the camera, fully visible and pin sharp. Behind it, the rest of the party table runs back, softly out of focus: {BACKDROP}, all lit by warm string lights that melt into round golden bokeh, as if the guests just stepped away. No people, no balloons and no hanging decorations. {PROPS} {MOOD}`,
+    partyFallback: 'a few glasses of sparkling wine, party things and loose confetti',
   },
   phone: {
     label: 'Phone',
@@ -80,6 +85,11 @@ const EDGE_PROPS = (list) => `The props sit right at the edges of the frame, eac
 // corner, and the props are big and cropped, two anchors on a diagonal like a real party listing photo.
 const PARTY_PROPS = (list, hero) => `A cheerful party flat-lay styled like a real listing photo. The props are large and close to the camera, each one placed where it is described and cut off by the frame edge, so only part of it is in the picture: ${list}. They anchor opposite corners on a diagonal; the other two corners stay open. Every prop is a real, photographed object at its true real-world size, crisp and clean as on the day of the party, never toy-like or computer-generated. No prop or ribbon passes under, behind or over ${hero}.`;
 
+// Party Stand: two foreground props cropped by the frame, nothing laid out around the holder like a flat-lay.
+const STAND_PARTY_PROPS = (list) => `In the foreground, close to the camera and cut off by the frame: ${list}.`;
+const STAND_PARTY_RULES = 'Every object is real and photographed at its true size. Nothing stands in front of, behind, on top of or over the card.';
+const STAND_PARTY_MOOD = 'Warm, bright, natural colour, rich and true to life, never dull or washed out.';
+
 // Frame: a full border of overlapping props on all four sides, cropped by the frame, close to the card but
 // clear of it, with only a narrow band of surface showing.
 const FRAME_PROPS = (list, hero) => `A lush, styled flat-lay like a real listing photo. The props form a full, generous border around ${hero} on all four sides, along every edge of the frame, with no empty corner or side: ${list}. They overlap one another and are cropped by the frame edges, so each one is only partly in the picture, and they sit close to ${hero} with only a narrow band of the surface showing between them and it. The arrangement is natural and slightly uneven, never mirrored or evenly spaced. Every prop is a real, photographed object at its true real-world size, never toy-like or computer-generated. No prop or ribbon passes under, behind or over ${hero}, and nothing touches its edges.`;
@@ -95,10 +105,16 @@ export function buildPrompt({ type, surface, props, colours, key, scatter = '', 
   if (t.layout) return '';
   const party = style === 'party' && !pair;
   const frame = style === 'frame' && !pair;
+  const partyStand = party && type === 'stand';
   if (pair) scatter = '';
   const hero = t.keys === 2 ? 'the cards' : t.target === 'screen' ? 'the phone' : 'the card';
   let propsText = 'Keep the surface simple, with no other props.';
-  if (props.length && pair) {
+  if (partyStand) {
+    // Its own wording end to end: foreground props, a light scatter, then the rules (no palette line, as approved).
+    propsText = props.length ? STAND_PARTY_PROPS(joinList(props)) : '';
+    if (scatter.trim()) propsText += ` A light scatter of ${scatter.trim()} on the tablecloth around the holder, single pieces far apart, never on the card.`;
+    propsText = `${propsText} ${STAND_PARTY_RULES}`.trim();
+  } else if (props.length && pair) {
     propsText = PAIR_PROPS(joinList(props));
     if (colours.length) propsText += ` Props in a palette of ${joinList(colours)}.`;
   } else if (props.length && frame) {
@@ -116,7 +132,7 @@ export function buildPrompt({ type, surface, props, colours, key, scatter = '', 
     if (colours.length) propsText += ` Props in a palette of ${joinList(colours)}.`;
   }
   // Frame has no scatter: the border of props is the whole look, and confetti made the party shots busy.
-  if (scatter.trim() && !frame) {
+  if (scatter.trim() && !frame && !partyStand) {
     propsText += party
       // No amount here: "generous" overrode a pack asking for less, so the pack's scatter phrase sets how much.
       // "gathered near the props" piled the confetti into clumps: pieces lie singly.
@@ -125,10 +141,10 @@ export function buildPrompt({ type, surface, props, colours, key, scatter = '', 
   }
   // Frame keeps the default template's two-thirds-width card on Main, as in its inspo.
   const scene = ((party && t.partyTemplate) || t.template)
-    .replace('{MOOD}', party ? PARTY_MOOD : frame ? FRAME_MOOD : MOOD)
+    .replace('{MOOD}', partyStand ? STAND_PARTY_MOOD : party ? PARTY_MOOD : frame ? FRAME_MOOD : MOOD)
     .replace('{SURFACE}', surface)
     .replace('{PROPS}', propsText)
-    .replace('{BACKDROP}', backdrop.trim() || t.backdrop?.fallback || '');
+    .replace('{BACKDROP}', backdrop.trim() || (partyStand && t.partyFallback) || t.backdrop?.fallback || '');
   const noText = 'No text, letters, signs, logos or watermarks anywhere in the image.';
   const reference = 'If a reference image is attached, copy only its composition and camera angle, not its cards or their content.';
 
@@ -140,7 +156,9 @@ export function buildPrompt({ type, surface, props, colours, key, scatter = '', 
   const blank = target === 'card'
     ? `The ENTIRE front surface of the card is one flat, solid, ${keyText(key)}, edge to edge, with no text, pattern, border or texture on it.`
     : `The ENTIRE phone screen is one flat, solid, ${keyText(key)}, edge to edge, with no icons, text, reflections or glare on it.`;
-  return `${scene} ${blank} Nothing lies on top of the ${target} or covers any part of it. ${noText} ${reference}`;
+  // The party Stand's background is busy and colourful: say outright that nothing else is the key colour.
+  const noKey = partyStand ? ` No other bright ${KEYS[key].label.toLowerCase()} objects anywhere in the image.` : '';
+  return `${scene} ${blank} Nothing lies on top of the ${target} or covers any part of it.${noKey} ${noText} ${reference}`;
 }
 
 // Mahjong mat shots: a 33 x 33 in fabric mat, always in a magenta key (mahjong tiles carry green symbols).

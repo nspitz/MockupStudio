@@ -12,7 +12,7 @@ import { pixels } from '../js/files.js';
 import { NAMED, extractColours, chooseKey } from '../js/palette.js';
 import { buildPrompt, joinList, MAT_TYPES, buildMatPrompt } from '../js/prompt.js';
 import { drawOverlays, loadOverlayFont } from '../js/overlay.js';
-import { parsePack, packColours, packProps } from '../js/pack.js';
+import { parsePack, packColours, packProps, standBackdrop } from '../js/pack.js';
 import { importLibrary, listDesigns, getDesign } from '../js/library.js';
 
 const results = [];
@@ -195,6 +195,18 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
     && partyMain.includes('A scatter of round paper confetti lies loosely on the open surface') && partyMain.includes('never in piles') && partyMain.includes('high-key')
     && !partyMain.includes('sparse') && !partyMain.includes('generous') && !partyMain.includes('a few pieces only') && !partyMain.includes('knit stitches') && !partyMain.includes('two thirds')
     && !partyMain.includes('calm and neutral') && !partyMain.includes('{') && partyMain.includes('(#00FF00)'), partyMain);
+  const partyStand = buildPrompt({ ...base, type: 'stand', style: 'party', props: ['gold scissors at the bottom left'], scatter: 'tiny gold stars', backdrop: 'open magazines and a cork board' });
+  check('party stand: eye level, brass holder, party behind out of focus, no people or balloons, no flat-lay wording', partyStand.includes('eye level')
+    && partyStand.includes('brass place-card holder') && partyStand.includes('softly out of focus: open magazines and a cork board, all lit')
+    && partyStand.includes('No people, no balloons and no hanging decorations') && partyStand.includes('In the foreground, close to the camera and cut off by the frame: gold scissors at the bottom left.')
+    && partyStand.includes('A light scatter of tiny gold stars on the tablecloth') && partyStand.includes('No other bright green objects')
+    && !partyStand.includes('flat-lay') && !partyStand.includes('opposite corners') && !partyStand.includes('acrylic') && !partyStand.includes('palette')
+    && !partyStand.includes('{') && partyStand.includes('(#00FF00)'), partyStand);
+  const partyStandBare = buildPrompt({ ...base, type: 'stand', style: 'party', props: [], backdrop: '' });
+  check('party stand: falls back to a plain party table, not the word "party"', partyStandBare.includes('out of focus: a few glasses of sparkling wine') && !partyStandBare.includes('{'), partyStandBare);
+  const pk = parsePack(JSON.stringify({ props: ['a'], party: 'P', standProps: ['s'], standBackdrop: 'SB' }));
+  check('pack: Stand takes standProps and standBackdrop, falling back to props and party', packProps(pk, 'stand')[0] === 's' && packProps(pk, 'main')[0] === 'a'
+    && standBackdrop(pk) === 'SB' && standBackdrop(parsePack(JSON.stringify({ props: ['a'], party: 'P' }))) === 'P');
   const partyPhone = buildPrompt({ ...base, type: 'phone', style: 'party' });
   check('party phone: party props around the phone, cosy ring wording gone', partyPhone.includes('passes under, behind or over the phone')
     && partyPhone.includes('high-key') && !partyPhone.includes('sit close around') && !partyPhone.includes('{'), partyPhone);
@@ -424,10 +436,10 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
   check('wide-fan hand: back corner under the front card found despite the thumb', err <= 4, `${err.toFixed(1)}px`);
 }
 
-// 14. Pile layout: cards cover the whole frame, the hero is whole and matches its design, and a
-// layout that would cut the hero throws (R4).
-{
-  const lay = LAYOUTS.pile;
+// 14. Pile layouts (the close-up Pile and the classic one): cards cover the whole frame, the hero is whole and
+// matches its design, and a layout that would cut the hero throws (R4).
+for (const [name, expect] of [['pile', { n: 7, backs: 0, edge: true }], ['pileClassic', { n: 12, backs: 4, edge: false }]]) {
+  const lay = LAYOUTS[name];
   const { w, h } = layoutSize(lay);
   const backD = canvas(600, 840), bx = backD.getContext('2d');
   bx.fillStyle = '#8a1c24'; bx.fillRect(0, 0, 600, 840);
@@ -435,18 +447,21 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
   for (let i = 0; i < 6; i++) bx.fillRect(i * 100 + 40, 0, 24, 840);
   const designs = { front: { design, levels }, back: { design: backD, levels: designLevels(backD) } };
   const cards = layoutCards(lay, w, h, designs);
-  check('pile layout: 4:3 at 2000px, 12 cards, hero last and whole', w === 2000 && h === 1500 && cards.length === 12 && cards[11].hero
-    && cards[11].corners.every(([x, y]) => x >= 0 && y >= 0 && x <= w && y <= h), `${w}x${h}, ${cards.length} cards`);
-  check('pile layout: fronts and backs mixed, some cards run off the frame',
-    cards.filter((c) => c.role === 'back').length >= 4 && cards.some((c) => c.corners.some(([x, y]) => x < 0 || y < 0 || x > w || y > h)));
+  const last = cards.length - 1;
+  check(`${name} layout: 4:3 at 2000px, ${expect.n} cards, hero last and whole`, w === 2000 && h === 1500 && cards.length === expect.n && cards[last].hero
+    && cards[last].corners.every(([x, y]) => x >= 0 && y >= 0 && x <= w && y <= h), `${w}x${h}, ${cards.length} cards`);
+  const backs = cards.filter((c) => c.role === 'back').length;
+  check(`${name} layout: ${expect.backs ? 'fronts and backs mixed' : 'fronts only'}, some cards run off the frame`,
+    (expect.backs ? backs >= expect.backs : backs === 0) && cards.some((c) => c.corners.some(([x, y]) => x < 0 || y < 0 || x > w || y > h)), `${backs} backs`);
+  check(`${name} layout: card thickness ${expect.edge ? 'on' : 'off'}`, cards.every((c) => (c.edge > 0) === expect.edge));
 
   const r = renderLayout({ outW: w, outH: h, cards, lighting: 0, texture: 0, background: '#00ff00' });
   const D = pixels(r.canvas).data;
   let bare = 0;
   for (let p = 0; p < D.length; p += 4) if (D[p + 1] > 200 && D[p] < 60 && D[p + 2] < 60) bare++;
-  check('pile layout: no background showing anywhere', bare === 0, `${bare} background pixels`);
+  check(`${name} layout: no background showing anywhere`, bare === 0, `${bare} background pixels`);
 
-  const flat = flattenCard(r.canvas, r.quads[11], 600, 840);
+  const flat = flattenCard(r.canvas, r.quads[last], 600, 840);
   const A = pixels(flat).data, B = pixels(design).data;
   let sum = 0, n = 0;
   for (let y = 6; y < 834; y++) {
@@ -456,15 +471,17 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
       n += 3;
     }
   }
-  check('pile layout: hero matches its design edge to edge', sum / n < 6, `mean abs diff ${(sum / n).toFixed(2)}/255`);
+  check(`${name} layout: hero matches its design edge to edge`, sum / n < 6, `mean abs diff ${(sum / n).toFixed(2)}/255`);
 
   const lit = renderLayout({ outW: w, outH: h, cards, lighting: 0.8, texture: 0.12 });
-  check('pile layout: default render with shadows', lit.canvas.width === w, `${lit.canvas.width}x${lit.canvas.height}`);
+  check(`${name} layout: default render with shadows`, lit.canvas.width === w, `${lit.canvas.width}x${lit.canvas.height}`);
 
+  // Move the hero 400 units left, off the frame; the close-up's `view` pins where the hero lands, so it moves too.
   let threw = '';
-  const off = { ...lay, cards: lay.cards.map((c) => (c.hero ? { ...c, cx: 60 } : c)) };
+  const shift = (p) => [p[0] - 400, p[1]];
+  const off = { ...lay, view: lay.view && lay.view.map(shift), cards: lay.cards.map((c) => (c.hero ? { ...c, cx: c.cx - 400 } : c)) };
   try { renderLayout({ outW: w, outH: h, cards: layoutCards(off, w, h, designs), lighting: 0, texture: 0 }); } catch (e) { threw = e.message; }
-  check('R4: a layout that would cut the hero throws', /R4/.test(threw), threw);
+  check(`R4 (${name}): a layout that would cut the hero throws`, /R4/.test(threw), threw);
 }
 
 // 16. Mat prompts: magenta key always, the 33 in mat, shared shots carry nothing design-specific.
@@ -631,6 +648,48 @@ for (const [name, hex, side] of [['green', '#00ff00', '#14c80f'], ['magenta', '#
   // Before the fix ~1,600-2,200 edge pixels here were grey.
   check(`${name}: no grey rim at the card edge, thumb stays skin`, dark <= 5 && Math.abs(skin[0] - 217) < 15 && Math.abs(skin[2] - 131) < 15,
     `darkest edge pixel ${low.toFixed(0)} at ${at} (design 235), ${dark} below 220, thumb ${skin}`);
+}
+
+// 21. Phone corners: a screen with rounded corners on a near-black bezel with a faint green cast, turned 6
+// degrees like a real Gemini phone. The detected quad's sharp corners reach over the bezel there; the edge
+// band must not paint design onto those dark pixels (Vision Board, 2026-12-13: pink specks on the bezel).
+{
+  const S = 300, k = 550 / S;
+  const raw = canvas(S, S), x = raw.getContext('2d');
+  x.fillStyle = 'rgb(176,128,84)'; x.fillRect(0, 0, S, S);
+  x.translate(150, 150); x.rotate((6 * Math.PI) / 180);
+  const body = new Path2D(); body.roundRect(-70, -130, 140, 260, 26);
+  const screen = new Path2D(); screen.roundRect(-62, -122, 124, 244, 18);
+  x.fillStyle = 'rgb(22,34,24)'; x.fill(body);
+  x.fillStyle = '#00ff00'; x.fill(screen);
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  const sc = canvas(S, S), sx = sc.getContext('2d');
+  sx.filter = 'blur(0.6px)'; sx.drawImage(raw, 0, 0);
+  const dz = canvas(400, 560), dx = dz.getContext('2d');
+  dx.fillStyle = 'rgb(240,160,160)'; dx.fillRect(0, 0, 400, 560);
+  const found = findCorners(detectRegion(pixels(sc), KEYS.green.hue).mask, S, S);
+  const r = renderComposite({ scene: sc, crop: { x: 0, y: 0, w: S, h: S }, outW: 550, outH: 550, lighting: 0.8, texture: 0,
+    cards: [{ corners: found, keyHue: KEYS.green.hue, levels: designLevels(dz) }] });
+  const D = pixels(r.canvas).data;
+  // Bezel ring, in output pixels: inside the body, clear of the screen by 2 scene pixels.
+  const probe = canvas(550, 550).getContext('2d');
+  probe.setTransform(k, 0, 0, k, 150 * k, 150 * k); probe.rotate((6 * Math.PI) / 180);
+  const clear = new Path2D(); clear.roundRect(-64, -124, 128, 248, 20);
+  const edge = canvas(550, 550).getContext('2d');
+  edge.setTransform(k, 0, 0, k, 150 * k, 150 * k); edge.rotate((6 * Math.PI) / 180);
+  const near = new Path2D(); near.roundRect(-65, -125, 130, 250, 21);
+  let ring = 0, pink = 0;
+  const where = [];
+  for (let y = 0; y < 550; y++) {
+    for (let xx = 0; xx < 550; xx++) {
+      if (!probe.isPointInPath(body, xx + 0.5, y + 0.5) || probe.isPointInPath(clear, xx + 0.5, y + 0.5)) continue;
+      ring++;
+      const p = (y * 550 + xx) * 4;
+      if (D[p] > 90 && D[p] > D[p + 1] + 30) { pink++; if (where.length < 6) where.push(`(${xx},${y}${edge.isPointInPath(near, xx + 0.5, y + 0.5) ? ' within 3px of the screen' : ''})`); }
+    }
+  }
+  // Before the fix: 828 pink bezel pixels, in the corners.
+  check('phone corners: no design specks on the dark bezel around a rounded screen', ring > 1000 && pink === 0, `${pink} pink of ${ring} bezel pixels ${where.join(' ')}`);
 }
 
 const pass = results.every((r) => r.ok);

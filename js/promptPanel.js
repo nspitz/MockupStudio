@@ -4,7 +4,7 @@ import { PROP_GROUPS, SURFACES } from './props.js';
 import { extractColours, chooseKey } from './palette.js';
 import { TYPES, buildPrompt } from './prompt.js';
 import { loadPrefs, savePrefs } from './prefs.js';
-import { parsePack, packColours, packProps } from './pack.js';
+import { parsePack, packColours, packProps, standBackdrop } from './pack.js';
 import { KEYS } from './keying.js';
 
 const $ = (id) => document.getElementById(id);
@@ -156,7 +156,7 @@ export function createPromptPanel({ onType = () => {} } = {}) {
       s.packOff = [];
       s.other = '';
       if (pack.surface) s.surface = 'pack';
-      if (t === 'stand') s.backdrop = pack.party;
+      if (t === 'stand') s.backdrop = standBackdrop(pack);
       if (t === 'hand') s.backdrop = pack.wall;
     }
     persist();

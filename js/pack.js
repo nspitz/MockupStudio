@@ -40,13 +40,22 @@ export function parsePack(text) {
     mainLayout: raw.mainLayout === 'pair' ? 'pair' : '',
     // Main's own surface, like mainProps; '' means Main uses surface too.
     mainSurface: str(raw.mainSurface),
+    // Stand's own foreground props (two, cropped by the frame) and the party behind the card; empty means
+    // Stand uses props and party. The party table props (laid around a flat card) read wrong in front of a Stand.
+    standProps: Array.isArray(raw.standProps) ? raw.standProps.map(str).filter(Boolean) : [],
+    standBackdrop: str(raw.standBackdrop),
   };
 }
 
-// The pack's props for one shot type: Main takes mainProps when the pack has them.
+// The pack's props for one shot type: Main takes mainProps and Stand standProps when the pack has them.
 export function packProps(pack, type) {
-  return type === 'main' && pack.mainProps?.length ? pack.mainProps : pack.props;
+  if (type === 'main' && pack.mainProps?.length) return pack.mainProps;
+  if (type === 'stand' && pack.standProps?.length) return pack.standProps;
+  return pack.props;
 }
+
+// What fills the Stand's background: its own standBackdrop, else the pack's party.
+export const standBackdrop = (pack) => pack.standBackdrop || pack.party;
 
 // Pack colour names as chips. Names from the palette list get a swatch and count for the key choice.
 export function packColours(pack) {

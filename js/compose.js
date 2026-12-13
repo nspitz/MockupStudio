@@ -198,9 +198,12 @@ function drawCard(ctx, { card, quad, local, box, bw, bh, src, mask, shade, alpha
   const { keyHue, levels } = card;
   const region = ctx.getImageData(box.x0, box.y0, bw, bh);
   const base = region.data;
+  // A pixel that still holds key colour. The absolute spread (24 levels) keeps out near-black pixels with a
+  // faint key cast, such as a phone bezel (22,34,24), whose saturation alone reads high: around a rounded
+  // screen the quad's sharp corners reach over the bezel, and those pixels took the design as pink specks.
   const keyTinted = (p) => {
-    const sr = src[p], sg = src[p + 1], sb = src[p + 2], smax = Math.max(sr, sg, sb);
-    return smax > 0 && (smax - Math.min(sr, sg, sb)) / smax >= 0.12 && hueDistance(hue(sr, sg, sb), keyHue) <= 70;
+    const sr = src[p], sg = src[p + 1], sb = src[p + 2], smax = Math.max(sr, sg, sb), spread = smax - Math.min(sr, sg, sb);
+    return spread >= 24 && spread / smax >= 0.12 && hueDistance(hue(sr, sg, sb), keyHue) <= 60;
   };
 
   // Card edge (paper only): Gemini fades the key into the table over 2-3 pixels and draws the card's side
@@ -362,7 +365,7 @@ function quadCoverage(local, bw, bh) {
 
 /**
  * Draws a fixed layout (no scene): cards bottom to top, each with a soft shadow on what is below it.
- * cards: [{ corners, levels, hero }] in output pixels, bottom first. The shadow darkens the cards
+ * cards: [{ corners, levels, hero, edge }] in output pixels, bottom first (edge: card thickness, see below). The shadow darkens the cards
  * underneath, so it is R5's lighting multiply and follows the Lighting slider.
  * Returns { canvas, quads }.
  */
@@ -397,6 +400,19 @@ export function renderLayout({ outW, outH, cards, lighting, texture, background 
       ctx.closePath();
       ctx.fill();
       ctx.restore();
+    }
+    if (card.edge > 0) {
+      // Card thickness: the same outline moved a little towards the card's own bottom edge and filled with a
+      // pale paper colour, so after the card is drawn on top a thin sliver of cardstock shows below it. It is
+      // outside the design's outline, so no design pixel is covered (R2, R5).
+      const dx = (q[3][0] + q[2][0] - q[0][0] - q[1][0]) / 2, dy = (q[3][1] + q[2][1] - q[0][1] - q[1][1]) / 2;
+      const len = Math.hypot(dx, dy) || 1, t = card.edge * unit;
+      const shade = 1 - 0.18 * lighting;
+      ctx.fillStyle = `rgb(${Math.round(236 * shade)}, ${Math.round(230 * shade)}, ${Math.round(220 * shade)})`;
+      ctx.beginPath();
+      q.forEach(([x, y], j) => (j ? ctx.lineTo(x + (dx / len) * t, y + (dy / len) * t) : ctx.moveTo(x + (dx / len) * t, y + (dy / len) * t)));
+      ctx.closePath();
+      ctx.fill();
     }
     const box = bbox(q, outW, outH);
     const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
