@@ -6,6 +6,9 @@
 //             Without it, a key region touching the frame is refused: its corners can't be read.
 //   crop:     { x, y, w, h } as fractions of the scene; allowCut lets the product run off it (a mat, R4).
 //   overlays: js/overlay.js elements, drawn after compositing and refused if they touch the product.
+//   lighting, texture: override the defaults (0.8, TEXTURE[material]), e.g. to compare strengths on one scene.
+//   roleCorners: multi only, { front?, back?: [TL, TR, BR, BL] } in scene pixels, for a card whose hidden corner is misread.
+//   screenPad: phone only, a CSS colour for the space around the fitted design (default: the design's edge colour).
 //   single: one key card (Main, Stand), green or magenta, whichever is larger.
 //   multi:  green fronts + magenta backs (Hand).
 //   phone:  one key screen; the whole design is fitted inside it, padded with its own edge colour.
@@ -90,7 +93,8 @@ function edgeColour(design) {
 }
 
 // The design scaled to fit whole inside a canvas of the screen's shape (never cropped or stretched).
-function fitToScreen(design, corners) {
+// pad: a CSS colour for the space around it (Netanel wants white, 2026-12-15); the design's edge colour by default.
+function fitToScreen(design, corners, pad) {
   const q = quadSize(corners);
   const ratio = q.w / q.h;
   let cw = design.width, ch = design.height;
@@ -99,7 +103,7 @@ function fitToScreen(design, corners) {
   c.width = cw;
   c.height = ch;
   const x = c.getContext('2d');
-  x.fillStyle = edgeColour(design);
+  x.fillStyle = pad || edgeColour(design);
   x.fillRect(0, 0, cw, ch);
   x.drawImage(design, Math.round((cw - design.width) / 2), Math.round((ch - design.height) / 2));
   return c;
@@ -146,6 +150,9 @@ async function runJob(job) {
     const found = detectCards(img);
     if (!found.found) throw new Error('needs both a green and a magenta card');
     cards = found.cards.map((c) => ({ ...c, corners: toScene(c.corners) }));
+    // A card's hidden corner can be mis-guessed (Cupid & Comfies Hand, 2026-12-15: the back card's
+    // bottom-left sat behind the front card and the hand, read 150 px off, and its left edge bent).
+    for (const c of cards) if (job.roleCorners?.[c.role]) { c.corners = job.roleCorners[c.role]; c.byHand = true; }
   } else {
     const card = singleCard(scene, job.mode === 'single' ? job.corners : null);
     lines.push(`${card.key.name} card, ${(card.coverage * 100).toFixed(1)}% of the scene${card.byHand ? ', corners by hand' : ''}`);
@@ -155,14 +162,14 @@ async function runJob(job) {
   // Two same-colour cards touching read as one: refuse rather than export a broken mockup.
   if (job.cards && cards.length !== job.cards) throw new Error(`found ${cards.length} cards, expected ${job.cards}: redo this scene`);
 
-  const design = { front: job.mode === 'phone' ? fitToScreen(front, cards[0].corners) : front, back };
+  const design = { front: job.mode === 'phone' ? fitToScreen(front, cards[0].corners, job.screenPad) : front, back };
   const levels = { front: designLevels(design.front), back: back && designLevels(back) };
   const allCorners = cards.flatMap((c) => c.corners);
   const crop = job.crop ? cropRect(scene.width, scene.height, job.crop, allCorners, !!job.allowCut) : cropFor(scene.width, scene.height, 'original', allCorners);
   const size = outputSize(crop);
   const material = job.material || 'paper';
   const r = renderComposite({
-    scene, crop, outW: size.w, outH: size.h, lighting: 0.8, texture: TEXTURE[material],
+    scene, crop, outW: size.w, outH: size.h, lighting: job.lighting ?? 0.8, texture: job.texture ?? TEXTURE[material],
     cards: cards.map((c) => ({ corners: c.corners, keyHue: c.key.hue, levels: levels[c.role], material })),
   });
   if (job.overlays?.length) {
