@@ -11,9 +11,10 @@ export function parsePack(text) {
   try { raw = JSON.parse(text); } catch { throw new Error("That isn't valid JSON. Paste the whole props pack, including the { } braces."); }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('A props pack is a JSON object with at least a "props" list.');
   const props = Array.isArray(raw.props) ? raw.props.map(str).filter(Boolean) : [];
-  // product: 'card' (default) or 'mat'. A shared mat pack stands for the scenes every mat design reuses,
+  // product: 'card' (default), 'mat' or 'sign' (welcome signs: batch-only, tests/prompts.js; the in-app panel
+  // shows card prompts for it). A shared mat pack stands for the scenes every mat design reuses,
   // whose prompts carry nothing design-specific, so it needs no props.
-  const product = raw.product === 'mat' ? 'mat' : 'card';
+  const product = ['mat', 'sign'].includes(raw.product) ? raw.product : 'card';
   const shared = product === 'mat' && raw.shared === true;
   if (!props.length && !shared) throw new Error('The pack has no "props" list.');
   return {
@@ -44,6 +45,11 @@ export function parsePack(text) {
     // Stand uses props and party. The party table props (laid around a flat card) read wrong in front of a Stand.
     standProps: Array.isArray(raw.standProps) ? raw.standProps.map(str).filter(Boolean) : [],
     standBackdrop: str(raw.standBackdrop),
+    // 1: Hand shows one card held in one hand (a design with no back); anything else keeps the two-card fan.
+    handCards: raw.handCards === 1 ? 1 : 2,
+    // Sign only: the bow colour on the gold stand, and the easel's party (else party is used for both).
+    ribbon: str(raw.ribbon),
+    easelBackdrop: str(raw.easelBackdrop),
   };
 }
 

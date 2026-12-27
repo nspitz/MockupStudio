@@ -69,6 +69,15 @@ export const MAIN_PAIR = {
   rules: 'Nothing lies on top of either card or covers any part of them, apart from the front card overlapping the back card.',
 };
 
+// Hand with one card (pack "handCards": 1): a design with no back (Lunar New Year, 2026-12-20, Netanel: "only
+// holding 1 hand"). One key card in the auto-chosen key, like Main, so it composites in single mode.
+export const HAND_ONE = {
+  label: 'Hand (one card)',
+  keys: 1,
+  backdrop: TYPES.hand.backdrop,
+  template: `Product photo, landscape 4:3, of one hand holding a single blank 5x7 inch invitation card upright in portrait orientation in front of {BACKDROP}. The card is tilted a few degrees, centred a little off the middle of the frame and fully visible, with all four corners inside the frame. The hand holds it from the lower edge, with only the thumb resting on the bottom margin of the card and the fingers behind it. Natural window light, the wall slightly out of focus. {MOOD}`,
+};
+
 // The pair's props: lopsided by construction, as in its inspo (a mug cropped at the top right, leaves on the right edge).
 const PAIR_PROPS = (list) => `Only a few props, all gathered in the top right corner and down the right edge of the frame, each one partly cut off by the frame and set down casually: ${list}. The left side and the bottom of the frame have no props at all, only the surface. Nothing is centred, mirrored or evenly spaced. Every prop is a real, photographed object at its true real-world size next to a 5x7 inch card, never oversized or toy-like. No prop passes under, behind or over the cards.`;
 
@@ -99,9 +108,10 @@ const keyText = (k) => `pure chroma-key ${KEYS[k].label.toLowerCase()} colour ($
 // props: prompt phrases; colours: colour names; scatter: a sparse sprinkle around the card ('' for none);
 // backdrop: '' means the type's fallback; style: 'party' for the bright party look, '' for the cosy default.
 // mainLayout: 'pair' swaps Main for MAIN_PAIR (two cards, its own props wording and the calm mood, no scatter).
-export function buildPrompt({ type, surface, props, colours, key, scatter = '', backdrop = '', style = '', mainLayout = '' }) {
+// handCards: 1 swaps Hand for HAND_ONE (one hand, one card, single key).
+export function buildPrompt({ type, surface, props, colours, key, scatter = '', backdrop = '', style = '', mainLayout = '', handCards = 2 }) {
   const pair = type === 'main' && mainLayout === 'pair';
-  const t = pair ? MAIN_PAIR : TYPES[type];
+  const t = pair ? MAIN_PAIR : type === 'hand' && handCards === 1 ? HAND_ONE : TYPES[type];
   if (t.layout) return '';
   const party = style === 'party' && !pair;
   const frame = style === 'frame' && !pair;
@@ -238,4 +248,43 @@ export function buildMatPrompt({ type, surface = 'a plain surface', props = [], 
   const noText = 'No words, signs, logos or watermarks anywhere in the image; the only markings are the symbols engraved on mahjong tiles.';
   const reference = 'If a reference image is attached, copy only its composition and camera angle, not its mat or its print.';
   return `${scene} ${blank} ${others} ${noText} ${reference}`;
+}
+
+// Welcome signs (pack "product": "sign", 2026-12-20): a 24 x 36 inch portrait board, one key blank, composited in
+// single mode like Main. From Netanel's inspo: a gold floor stand with silk bows at its top corners at a party
+// entrance, and a wooden easel outdoors with the party behind. Plain is the board alone, no props.
+const BOARD = 'one blank 24 x 36 inch welcome sign: a rigid, perfectly flat foam board in portrait orientation, one and a half times as tall as it is wide, with thin clean edges';
+export const SIGN_TYPES = {
+  'sign-stand': {
+    label: 'Sign: gold stand',
+    template: `Product photo, portrait 3:4, taken at eye level, of ${BOARD}, held in a slim brushed-gold metal floor sign stand at the entrance to a party. A long, thin silk ribbon bow in {RIBBON} is tied to each top corner of the gold frame, its tails hanging down outside the board's left and right edges, never over the board. The board is square to the camera, sharp and fully visible, filling about two thirds of the frame's height, all four corners inside the frame. Around the foot of the stand: {PROPS}. Behind it, softly out of focus: {BACKDROP}. Warm, bright, natural colour, rich and true to life, never dull or washed out.`,
+    backdrop: { fallback: 'an elegant doorway with warm lights and greenery' },
+  },
+  'sign-easel': {
+    label: 'Sign: wooden easel',
+    // The setting (indoors or out, season) comes with the backdrop: a winter sign doesn't belong on a sunny patio.
+    template: `Product photo, portrait 3:4, taken at eye level, of ${BOARD}, resting on the ledge of a plain light natural-wood A-frame easel. The board is square to the camera, sharp and fully visible, filling about two thirds of the frame's height, all four corners inside the frame; the easel's top post rises just above the board's top edge but never covers its face. Behind it, softly out of focus with a shallow depth of field: {BACKDROP}. Warm, bright, natural colour, rich and true to life, never dull or washed out.`,
+    backdrop: { fallback: 'a sunny garden party on stone paving, with set tables, flowers and warm string lights overhead' },
+  },
+  'sign-plain': {
+    label: 'Sign: plain',
+    template: `Overhead, straight-down product photo, portrait 3:4, of ${BOARD}, lying flat, centred and square to the frame on {SURFACE}, filling about three quarters of the frame's width, all four corners inside the frame. No props at all. Soft natural window light from one side with a gentle, realistic shadow along one edge of the board.`,
+  },
+};
+
+// ribbon: the stand's bow colour; props: the stand's foot props; backdrop: the party behind; surface: Plain's surface.
+export function buildSignPrompt({ type, key, surface = 'a plain light oak wooden floor', props = [], ribbon = 'soft blush pink', backdrop = '' }) {
+  const t = SIGN_TYPES[type];
+  const scene = t.template
+    .replace('{RIBBON}', ribbon)
+    .replace('{PROPS}', props.length ? joinList(props) : 'a few wrapped gifts, partly cut off by the frame')
+    .replace('{SURFACE}', surface)
+    .replace('{BACKDROP}', backdrop.trim() || t.backdrop?.fallback || '');
+  const blank = `The ENTIRE front face of the board is one flat, solid, ${keyText(key)}, edge to edge, with no text, pattern, border, frame or texture on it.`;
+  const others = `Nothing lies on, hangs over or covers any part of the board. No other bright ${KEYS[key].label.toLowerCase()} objects anywhere in the image.`;
+  // Netanel, 2026-12-27: no people in sign scenes (an Easel came back with guests in the background), as on the invites' Stand.
+  const noPeople = 'No people, guests, hands or faces anywhere in the image, not even out of focus in the background: the party is set up and empty, as if the guests have not arrived yet.';
+  const noText = 'No text, letters, signs, logos or watermarks anywhere in the image.';
+  const reference = 'If a reference image is attached, copy only its composition and camera angle, not its sign or its content.';
+  return `${scene} ${blank} ${others} ${noPeople} ${noText} ${reference}`;
 }
