@@ -45,11 +45,14 @@ export const TYPES = {
     label: 'Stand',
     keys: 1,
     backdrop: { label: 'Party', fallback: 'party' },
-    template: `Product photo, portrait 3:4, of one blank 5x7 inch invitation card standing upright in a clear acrylic stand on {SURFACE}, the card fully visible and facing the camera, with a {BACKDROP} softly blurred in the background. {PROPS} {MOOD}`,
+    template: `Product photo, portrait 3:4, of one blank 5x7 inch invitation card standing upright in a clear acrylic stand on {SURFACE}, the card fully visible and facing the camera, with a {BACKDROP} heavily blurred far in the background, nothing behind the card sharp enough to compete with it. {PROPS} {MOOD}`,
     // Party (2026-12-13, Vision Board, Netanel: "perfect"): eye level, the card sharp at the front of the party
     // table and the party itself running back out of focus. The acrylic stand with the decorations behind it in
     // one sharp row read as a staged set, and the flat-lay props wording laid the table out like a Main.
-    partyTemplate: `Product photo, portrait 3:4, taken at eye level with the card, with a shallow depth of field. One blank 5x7 inch invitation card stands upright in a slim brass place-card holder near the front edge of a table covered in {SURFACE}. The card is centred, square to the camera, fully visible and pin sharp. Behind it, the rest of the party table runs back, softly out of focus: {BACKDROP}, all lit by warm string lights that melt into round golden bokeh, as if the guests just stepped away. No people, no balloons and no hanging decorations. {PROPS} {MOOD}`,
+    // 2026-12-27 (fairy, Netanel: "the background needs to be simpler, it can't distract from the invitations"):
+    // a 6-item backdrop came back sharp and cluttered, with logs and a garland runner right behind the card.
+    // The card is now bigger, the party far back and heavily blurred, and the space behind the card calm.
+    partyTemplate: `Product photo, portrait 3:4, taken at eye level with the card, with a very shallow depth of field. One blank 5x7 inch invitation card stands upright in a slim brass place-card holder near the front edge of a table covered in {SURFACE}. The card is centred, square to the camera, fully visible, pin sharp and the clear hero of the photo, filling about half of the frame's height. The table directly behind the card is calm and uncluttered. Far behind it, heavily blurred into soft shapes and round golden bokeh from warm string lights: {BACKDROP}. Nothing behind the card is sharp or detailed enough to compete with it. Simple, calm and uncluttered overall. No people, no balloons and no hanging decorations. {PROPS} {MOOD}`,
     partyFallback: 'a few glasses of sparkling wine, party things and loose confetti',
   },
   phone: {
@@ -98,7 +101,7 @@ const EDGE_PROPS = (list) => `The props sit right at the edges of the frame, eac
 const PARTY_PROPS = (list, hero) => `A cheerful party flat-lay styled like a real listing photo. The props are large and close to the camera, each one placed where it is described and cut off by the frame edge, so only part of it is in the picture: ${list}. They anchor opposite corners on a diagonal; the other two corners stay open. Every prop is a real, photographed object at its true real-world size, crisp and clean as on the day of the party, never toy-like or computer-generated. No prop or ribbon passes under, behind or over ${hero}.`;
 
 // Party Stand: two foreground props cropped by the frame, nothing laid out around the holder like a flat-lay.
-const STAND_PARTY_PROPS = (list) => `In the foreground, close to the camera and cut off by the frame: ${list}.`;
+const STAND_PARTY_PROPS = (list) => `In the foreground, small, low, close to the camera at the sides and cut off by the frame: ${list}.`;
 const STAND_PARTY_RULES = 'Every object is real and photographed at its true size. Nothing stands in front of, behind, on top of or over the card.';
 const STAND_PARTY_MOOD = 'Warm, bright, natural colour, rich and true to life, never dull or washed out.';
 
@@ -124,8 +127,9 @@ export function buildPrompt({ type, surface, props, colours, key, scatter = '', 
   let propsText = 'Keep the surface simple, with no other props.';
   if (partyStand) {
     // Its own wording end to end: foreground props, a light scatter, then the rules (no palette line, as approved).
-    propsText = props.length ? STAND_PARTY_PROPS(joinList(props)) : '';
-    if (scatter.trim()) propsText += ` A light scatter of ${scatter.trim()} on the tablecloth around the holder, single pieces far apart, never on the card.`;
+    // At most two, whatever the pack lists: more made the Stand busy (2026-12-27).
+    propsText = props.length ? STAND_PARTY_PROPS(joinList(props.slice(0, 2))) : '';
+    if (scatter.trim()) propsText += ` Only a few pieces of ${scatter.trim()} on the tablecloth near the holder, single pieces far apart, never on the card.`;
     propsText = `${propsText} ${STAND_PARTY_RULES}`.trim();
   } else if (props.length && pair) {
     propsText = PAIR_PROPS(joinList(props));

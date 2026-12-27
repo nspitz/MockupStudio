@@ -184,8 +184,8 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
   check('list joining', joinList(['a']) === 'a' && joinList(['a', 'b', 'c']) === 'a, b and c');
   check('main prompt is head-on', main.includes('straight-down') && main.includes('square to the frame'), main);
   const party = buildPrompt({ ...base, type: 'stand', backdrop: 'cosy Christmas baby shower' });
-  check('stand prompt uses the party', party.includes('a cosy Christmas baby shower softly blurred') && !party.includes('{'), party);
-  check('stand prompt falls back to "party"', stand.includes('with a party softly blurred'), stand);
+  check('stand prompt uses the party', party.includes('a cosy Christmas baby shower heavily blurred far in the background') && !party.includes('{'), party);
+  check('stand prompt falls back to "party"', stand.includes('with a party heavily blurred'), stand);
   const scattered = buildPrompt({ ...base, type: 'main', scatter: 'small gold wooden stars' });
   check('scatter: sparse, around the card, never on it', scattered.includes('A sparse scatter of small gold wooden stars lies on the surface around the card, a few pieces only, never on it.'), scattered);
   check('pile has no Gemini prompt (the app lays it out)', buildPrompt({ ...base, type: 'pile' }) === '');
@@ -197,13 +197,16 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
     && !partyMain.includes('calm and neutral') && !partyMain.includes('{') && partyMain.includes('(#00FF00)'), partyMain);
   const partyStand = buildPrompt({ ...base, type: 'stand', style: 'party', props: ['gold scissors at the bottom left'], scatter: 'tiny gold stars', backdrop: 'open magazines and a cork board' });
   check('party stand: eye level, brass holder, party behind out of focus, no people or balloons, no flat-lay wording', partyStand.includes('eye level')
-    && partyStand.includes('brass place-card holder') && partyStand.includes('softly out of focus: open magazines and a cork board, all lit')
-    && partyStand.includes('No people, no balloons and no hanging decorations') && partyStand.includes('In the foreground, close to the camera and cut off by the frame: gold scissors at the bottom left.')
-    && partyStand.includes('A light scatter of tiny gold stars on the tablecloth') && partyStand.includes('No other bright green objects')
+    && partyStand.includes('brass place-card holder') && partyStand.includes('round golden bokeh from warm string lights: open magazines and a cork board.')
+    && partyStand.includes('calm and uncluttered') && partyStand.includes('half of the frame\'s height')
+    && partyStand.includes('No people, no balloons and no hanging decorations') && partyStand.includes('cut off by the frame: gold scissors at the bottom left.')
+    && partyStand.includes('Only a few pieces of tiny gold stars on the tablecloth') && partyStand.includes('No other bright green objects')
     && !partyStand.includes('flat-lay') && !partyStand.includes('opposite corners') && !partyStand.includes('acrylic') && !partyStand.includes('palette')
     && !partyStand.includes('{') && partyStand.includes('(#00FF00)'), partyStand);
   const partyStandBare = buildPrompt({ ...base, type: 'stand', style: 'party', props: [], backdrop: '' });
-  check('party stand: falls back to a plain party table, not the word "party"', partyStandBare.includes('out of focus: a few glasses of sparkling wine') && !partyStandBare.includes('{'), partyStandBare);
+  check('party stand: falls back to a plain party table, not the word "party"', partyStandBare.includes('string lights: a few glasses of sparkling wine') && !partyStandBare.includes('{'), partyStandBare);
+  const crowded = buildPrompt({ ...base, type: 'stand', style: 'party', props: ['prop one', 'prop two', 'prop three'], backdrop: '' });
+  check('party stand: at most two foreground props', crowded.includes('prop one and prop two') && !crowded.includes('prop three'), crowded);
   const pk = parsePack(JSON.stringify({ props: ['a'], party: 'P', standProps: ['s'], standBackdrop: 'SB' }));
   check('pack: Stand takes standProps and standBackdrop, falling back to props and party', packProps(pk, 'stand')[0] === 's' && packProps(pk, 'main')[0] === 'a'
     && standBackdrop(pk) === 'SB' && standBackdrop(parsePack(JSON.stringify({ props: ['a'], party: 'P' }))) === 'P');
