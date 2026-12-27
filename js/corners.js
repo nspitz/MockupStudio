@@ -42,11 +42,58 @@ export function findCorners(mask, w, h, others = null, cover = others) {
     return false;
   };
   const under = edgeCorners(hull, quad, ([a, b]) => touches(a) && touches(b), true);
-  if (!under) return best;
-  const u = orderCorners(under);
   const fit = (q) => misfit(q, mask, cover, w, h);
-  return fit(u) < fit(best) * 0.5 ? u : best;
+  let read = best;
+  if (under) {
+    const u = orderCorners(under);
+    if (fit(u) < fit(best) * 0.5) read = u;
+  }
+  return squareUp(read, hull, fit);
 }
+
+// A held card is rigid, and seen near-frontally it stays close to a rectangle (Hand fronts: under 1° off).
+// 2026-12-27: on three Hand scenes the back card leaned 17° with its bottom-left under the front card and
+// the thumb, and it was read with a vertical left edge along the front card: the back design fanned out
+// and the key it left uncovered went grey. A reading whose opposite edges are more than SKEW apart is
+// rebuilt as the rectangle around what shows, square to each long hull edge in turn; the best fit wins.
+const SKEW = (6 * Math.PI) / 180;
+
+function skew(q) {
+  const dir = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const off = (e, f) => { const d = Math.abs(e - f) % Math.PI; return Math.min(d, Math.PI - d); };
+  return Math.max(off(dir(q[0], q[1]), dir(q[3], q[2])), off(dir(q[0], q[3]), dir(q[1], q[2])));
+}
+
+function squareUp(q, hull, fit) {
+  if (skew(q) <= SKEW) return q;
+  const len = ([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const edges = hull.map((p, i) => [p, hull[(i + 1) % hull.length]]).sort((e, f) => len(f) - len(e)).slice(0, 4);
+  let best = q, bestFit = fit(q);
+  for (const e of edges) {
+    const l = len(e);
+    if (!l) continue;
+    const u = [(e[1][0] - e[0][0]) / l, (e[1][1] - e[0][1]) / l], v = [-u[1], u[0]];
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const [x, y] of hull) {
+      const pu = x * u[0] + y * u[1], pv = x * v[0] + y * v[1];
+      u0 = Math.min(u0, pu); u1 = Math.max(u1, pu); v0 = Math.min(v0, pv); v1 = Math.max(v1, pv);
+    }
+    const at = (s, t) => [s * u[0] + t * v[0], s * u[1] + t * v[1]];
+    const box = orderCorners([at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]);
+    // The box ignores the slight perspective, so a corner that shows is a few pixels out and leaves a
+    // dotted key fringe along its edges: snap it to the hull's own corner, leaving only hidden ones estimated.
+    const near = (p) => hull.reduce((m, hp) => (Math.hypot(hp[0] - p[0], hp[1] - p[1]) < Math.hypot(m[0] - p[0], m[1] - p[1]) ? hp : m));
+    const snapped = box.map((p) => { const n = near(p); return Math.hypot(n[0] - p[0], n[1] - p[1]) <= SNAP ? [n[0], n[1]] : p; });
+    for (const c of [box, snapped]) {
+      if (!cardShaped(c)) continue;
+      const f = fit(c);
+      if (f < bestFit) { best = c; bestFit = f; }
+    }
+  }
+  return best;
+}
+
+const SNAP = 15;
 
 // How badly a quad explains the scene: this card's pixels left outside it, plus plain background
 // inside it (a hidden part should be hidden by another card, not show the table).

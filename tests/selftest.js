@@ -235,6 +235,8 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
     && hand.includes('front card is one flat, solid pure chroma-key green')
     && hand.includes('back card is one flat, solid pure chroma-key magenta') && hand.includes('a plain warm off-white wall')
     && hand.includes('thumb') && !hand.includes('silk ribbon') && !hand.includes('{'), hand);
+  const one = buildPrompt({ ...base, type: 'hand', backdrop: '', handCards: 1 });
+  check('hand prompts: manicure and rings, one card and two', [hand, one].every((p) => p.includes('manicure') && p.includes('gold rings')), one);
 }
 
 // 9. Props pack: parses a pack, rejects junk with a readable message, names known colours.
@@ -434,6 +436,30 @@ const rgbOf = (name) => NAMED.find((n) => n[0] === name).slice(1);
   const back = detectCards(pixels(c)).cards.find((k) => k.role === 'back')?.corners;
   const err = back ? Math.max(...back.map((p, i) => dist(p, backQ[i]))) : Infinity;
   check('wide-fan hand: back corner under the front card found despite the thumb', err <= 4, `${err.toFixed(1)}px`);
+}
+
+// 15b. A real Hand scene at half size (2026-12-27): the back card leans 17°, its bottom-left is under the
+// front card, and the thumb and fingers cover its bottom edge. It was read with a vertical left edge along
+// the front card, so its design fanned out and the uncovered key went grey. A held card stays rectangular.
+{
+  const backQ = [[624, 140.5], [969.5, 243], [818.5, 733], [473, 630.5]];
+  const frontQ = [[196, 174], [564.5, 135], [616.5, 643], [252.5, 685.5]];
+  const c = canvas(1200, 900), x = c.getContext('2d');
+  x.fillStyle = '#e6ded3';
+  x.fillRect(0, 0, 1200, 900);
+  for (const [q, hex] of [[backQ, '#ff00ff'], [frontQ, '#00ff00']]) {
+    x.beginPath(); q.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath();
+    x.fillStyle = hex;
+    x.fill();
+  }
+  x.fillStyle = '#d9a383';
+  x.beginPath(); x.ellipse(560, 625, 32, 70, -0.3, 0, 7); x.fill();
+  x.beginPath(); x.ellipse(610, 705, 75, 55, 0, 0, 7); x.fill();
+  const back = detectCards(pixels(c)).cards.find((k) => k.role === 'back')?.corners;
+  const err = back ? Math.max(...back.slice(0, 3).map((p, i) => dist(p, backQ[i]))) : Infinity;
+  const hidden = back ? dist(back[3], backQ[3]) : Infinity;
+  check('leaning back card: visible corners within 6px, hidden corner within 12px', err <= 6 && hidden <= 12,
+    back ? `${JSON.stringify(back.map((p) => p.map(Math.round)))}, visible ${err.toFixed(1)}px, hidden ${hidden.toFixed(1)}px` : 'no back card');
 }
 
 // 14. Pile layouts (the close-up Pile and the classic one): cards cover the whole frame, the hero is whole and

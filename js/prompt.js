@@ -11,6 +11,9 @@ const PARTY_MOOD = 'Bright, even daylight with soft, short shadows: a crisp, che
 // Frame style (pack "style": "frame"): the lush styled Christmas flat-lay, props bordering the card on every
 // side. The party diagonal (two corners empty) read as staged for a Friendsmas invite.
 const FRAME_MOOD = 'Warm, cosy light with a soft golden glow and gentle, realistic shadows. The colour is rich, deep and true to life, never dull, muted, washed out or pastel.';
+// Hand shots (2026-12-27, Netanel: "nail polish, rings ... so it's not just a plain hand"). A soft polish
+// stays well clear of both key colours, so the nails can't be keyed out where they cross a card.
+const HAND_LOOK = "It is a woman's well-groomed hand with a neat, glossy manicure in a soft nude-blush polish and one or two thin, dainty gold rings, natural and elegant.";
 
 // keys: 1 = one blank in the auto-chosen key; 2 = fronts green, backs magenta (hand).
 // layout: drawn by the app from js/layouts.js, so there is no Gemini scene and no prompt.
@@ -34,7 +37,7 @@ export const TYPES = {
     keys: 2,
     backdrop: { label: 'Wall', fallback: 'a plain warm off-white wall' },
     // Hand stays prop-free: the fan of two cards is the subject.
-    template: `Product photo, landscape 4:3, of one hand holding two blank 5x7 inch invitation cards upright in front of {BACKDROP}. The two cards are fanned apart as wide as a natural one-handed hold allows: the back card is rotated about 20 degrees and shifted well up and to the side, so most of it shows beside the front card and all four of its corners are visible, while the two cards still overlap near the hand. The hand holds both cards from the lower edge, with only the thumb resting on the bottom margin of the front card. Natural window light, the wall slightly out of focus. {MOOD}`,
+    template: `Product photo, landscape 4:3, of one hand holding two blank 5x7 inch invitation cards upright in front of {BACKDROP}. The two cards are fanned apart as wide as a natural one-handed hold allows: the back card is rotated about 20 degrees and shifted well up and to the side, so most of it shows beside the front card and all four of its corners are visible, while the two cards still overlap near the hand. The hand holds both cards from the lower edge, with only the thumb resting on the bottom margin of the front card. ${HAND_LOOK} Natural window light, the wall slightly out of focus. {MOOD}`,
     blank: 'The ENTIRE front card is one flat, solid {GREEN} and the ENTIRE back card is one flat, solid {MAGENTA}, each edge to edge, with no text, pattern, border or texture on them.',
     rules: 'Apart from the thumb and fingers holding them, nothing covers the cards.',
   },
@@ -75,7 +78,7 @@ export const HAND_ONE = {
   label: 'Hand (one card)',
   keys: 1,
   backdrop: TYPES.hand.backdrop,
-  template: `Product photo, landscape 4:3, of one hand holding a single blank 5x7 inch invitation card upright in portrait orientation in front of {BACKDROP}. The card is tilted a few degrees, centred a little off the middle of the frame and fully visible, with all four corners inside the frame. The hand holds it from the lower edge, with only the thumb resting on the bottom margin of the card and the fingers behind it. Natural window light, the wall slightly out of focus. {MOOD}`,
+  template: `Product photo, landscape 4:3, of one hand holding a single blank 5x7 inch invitation card upright in portrait orientation in front of {BACKDROP}. The card is tilted a few degrees, centred a little off the middle of the frame and fully visible, with all four corners inside the frame. The hand holds it from the lower edge, with only the thumb resting on the bottom margin of the card and the fingers behind it. ${HAND_LOOK} Natural window light, the wall slightly out of focus. {MOOD}`,
 };
 
 // The pair's props: lopsided by construction, as in its inspo (a mug cropped at the top right, leaves on the right edge).
