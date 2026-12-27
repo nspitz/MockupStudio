@@ -120,14 +120,17 @@ function prepareCard(ctx, card, crop, k, outW, outH) {
   const quad = rotateCorners(card.corners.map(([x, y]) => [(x - crop.x) * k, (y - crop.y) * k]), card.rotation || 0);
   // Despill reach: 3 scene pixels, so an upscaled scene's edge strip is covered whole.
   const reach = Math.max(3, Math.ceil(3 * k));
-  const box = bbox(expandQuad(quad, reach), outW, outH);
+  // Keyed pixels count up to GROW past the quad (a corner read a few pixels short), and despill reaches
+  // `reach` past those, so the box covers both; it used to stop at `reach` and cut the despill off there.
+  const GROW = 3;
+  const box = bbox(expandQuad(quad, reach + GROW), outW, outH);
   const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
   if (bw <= 1 || bh <= 1) return { quad, area: 0, box: null };
 
   const region = ctx.getImageData(box.x0, box.y0, bw, bh);
   const src = region.data;
   const local = quad.map(([x, y]) => [x - box.x0, y - box.y0]);
-  const grown = expandQuad(local, 3);
+  const grown = expandQuad(local, GROW);
 
   // Visibility: key-coloured AND on this card. Anything covering the card (a thumb, the front card) isn't this key colour, so it stays on top.
   const mask = keyCandidates(region, card.keyHue);

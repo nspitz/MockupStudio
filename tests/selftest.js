@@ -721,6 +721,35 @@ for (const [name, hex, side] of [['green', '#00ff00', '#14c80f'], ['magenta', '#
   check('phone corners: no design specks on the dark bezel around a rounded screen', ring > 1000 && pink === 0, `${pink} pink of ${ring} bezel pixels ${where.join(' ')}`);
 }
 
+// 22. Board edge past the corners: a sign Plain at 1:1 whose real bottom-left edge runs 3 px below the
+// detected corner, with a pale pink lit side under it on a dark floor (nye-disco-welcome-sign, 2026-12-27).
+// The despill reaches 3 px past the keyed pixels, which themselves run up to 3 px past the corners, so the
+// working box must cover both; it used to stop 3 px past the corners and left a purple line on that edge.
+{
+  const S = 300;
+  const truth = [[60, 40], [240, 40], [240, 258], [60, 264]];
+  const raw = canvas(S, S), x = raw.getContext('2d');
+  x.fillStyle = 'rgb(40,28,20)'; x.fillRect(0, 0, S, S);
+  const fillQuad = (q, c) => { x.fillStyle = c; x.beginPath(); q.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath(); x.fill(); };
+  fillQuad(expandQuad(truth, 2), 'rgb(240,200,240)'); // the board's lit side, tinted by the key
+  fillQuad(truth, '#ff00ff');
+  const sc = canvas(S, S), sx = sc.getContext('2d');
+  sx.filter = 'blur(0.6px)'; sx.drawImage(raw, 0, 0);
+  const dz = canvas(400, 600), dx = dz.getContext('2d');
+  dx.fillStyle = 'rgb(250,248,244)'; dx.fillRect(0, 0, 400, 600);
+  const corners = [[60, 40], [240, 40], [240, 258], [60, 261]]; // bottom-left read 3 px short, as on the real scene
+  const r = renderComposite({ scene: sc, crop: { x: 0, y: 0, w: S, h: S }, outW: S, outH: S, lighting: 0.8, texture: 0,
+    cards: [{ corners, keyHue: KEYS.magenta.hue, levels: designLevels(dz) }] });
+  const D = pixels(r.canvas).data;
+  let tinted = 0;
+  const where = [];
+  for (let i = 0; i < S * S; i++) {
+    const p = i * 4;
+    if (D[p] > D[p + 1] + 30 && D[p + 2] > D[p + 1] + 30) { tinted++; if (where.length < 6) where.push(`(${i % S},${(i / S) | 0})`); }
+  }
+  check('board edge past the corners: no magenta line left below a short corner', tinted === 0, `${tinted} key-tinted pixels ${where.join(' ')}`);
+}
+
 const pass = results.every((r) => r.ok);
 document.getElementById('out').textContent = results.map((r) => `${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  ${r.detail}`).join('\n');
 document.title = pass ? 'SELFTEST PASS' : 'SELFTEST FAIL';
